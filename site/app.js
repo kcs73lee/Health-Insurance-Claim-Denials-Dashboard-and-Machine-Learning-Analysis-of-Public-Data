@@ -26,6 +26,12 @@ function box(id, h) {
   svg.setAttribute("viewBox", `0 0 ${W} ${h}`); svg.setAttribute("height", h);
   return { svg, W, H: h };
 }
+// ## Draw an axis title: horizontal under the plot, or rotated to read bottom to top beside it (vertical).
+function axisTitle(svg, text, x, y, vertical) {
+  const a = { x, y, "text-anchor": "middle", class: "axis-t" };
+  if (vertical) a.transform = `rotate(-90 ${x} ${y})`;
+  el("text", a, svg).textContent = text;
+}
 // ## Linear scale from a data range to a pixel range.
 const scale = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
 // ## Build an accessible data table (caption, column headers, right-aligned numbers) into the element with this id.
@@ -52,9 +58,9 @@ function trend() {
   const t = DATA.trend, first = t[0], last = t[t.length - 1], peak = t.reduce((a, b) => b.rate > a.rate ? b : a);
   $("oftenFinding").textContent = `About 1 in 5 claims is denied. The rate was ${pct(first.rate)} in ${first.data_year}, peaked at ${pct(peak.rate)} in ${peak.data_year}, and was ${pct(last.rate)} in ${last.data_year}.`;
   document.querySelector("#trendD").textContent = "Line chart. " + t.map(r => `${r.data_year}: ${pct(r.rate, 1)}`).join("; ") + ". Full table below.";
-  const { svg, W, H } = box("trendChart", 300), m = { l: 52, r: 28, t: 32, b: 44 };
+  const { svg, W, H } = box("trendChart", 330), m = { l: 74, r: 28, t: 32, b: 62 };
   const narrow = W < 460;   // on small screens use shorter labels so nothing overlaps
-  if (narrow) { m.l = 44; m.r = 16; }
+  if (narrow) { m.l = 62; m.r = 16; }
   const x = scale(0, t.length - 1, m.l + (narrow ? 24 : 44), W - m.r - (narrow ? 20 : 30)), y = scale(0, .25, H - m.b, m.t);
   [0, .05, .1, .15, .2, .25].forEach(v => {
     el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: "grid-l" }, svg);
@@ -65,9 +71,10 @@ function trend() {
   t.forEach((r, i) => {
     el("circle", { cx: x(i), cy: y(r.rate), r: 6.5, fill: TEAL, stroke: "var(--panel)", "stroke-width": 2 }, svg);
     el("text", { x: x(i), y: y(r.rate) - 14, "text-anchor": "middle", class: "val" }, svg).textContent = pct(r.rate, narrow ? 0 : 1);
-    el("text", { x: x(i), y: H - 16, "text-anchor": "middle" }, svg).textContent = narrow ? "'" + String(r.data_year).slice(2) : r.data_year;
+    el("text", { x: x(i), y: H - m.b + 24, "text-anchor": "middle" }, svg).textContent = narrow ? "'" + String(r.data_year).slice(2) : r.data_year;
   });
-  el("text", { x: (m.l + W - m.r) / 2, y: H - 0, "text-anchor": "middle" }, svg).textContent = "";
+  axisTitle(svg, "Data year", (m.l + W - m.r) / 2, H - 6, false);
+  axisTitle(svg, "Share of claims denied", 16, (m.t + H - m.b) / 2, true);
   table("trendTable", "Share of claims denied, by data year", ["Data year", "Insurers reporting", "Claims received", "Claims denied", "Denial rate"],
     t.map(r => [r.data_year, num(r.issuers), num(r.claims), num(r.denied), pct(r.rate, 1)]));
 }
@@ -87,8 +94,8 @@ function reasons() {
 function spread() {
   const s = DATA.spread, bins = s.bins, n = bins.length;
   $("differFinding").textContent = `Plans differ a lot: a typical plan denies ${pct(s.median)} of claims, but one in ten denies under ${pct(s.p10)} and one in ten denies over ${pct(s.p90)}.`;
-  document.querySelector("#spreadD").textContent = "Column chart of plan counts by denial rate. " + bins.map(b => `${pct(b.lo)} to ${pct(b.hi)}: ${b.plans} plans`).join("; ") + ".";
-  const { svg, W, H } = box("spreadChart", 340), m = { l: 56, r: 16, t: 52, b: 50 };
+  document.querySelector("#spreadD").textContent = "Histogram of plan counts by denial rate. " + bins.map(b => `${pct(b.lo)} to ${pct(b.hi)}: ${b.plans} plans`).join("; ") + ".";
+  const { svg, W, H } = box("spreadChart", 340), m = { l: W < 460 ? 66 : 78, r: 16, t: 52, b: 50 };
   const max = Math.max(...bins.map(b => b.plans)), top = Math.ceil(max * 1.12 / 500) * 500;   // headroom so labels never touch the top
   const x = scale(0, 0.65, m.l, W - m.r), y = scale(0, top, H - m.b, m.t);
   for (let v = 0; v <= top; v += 500) {
@@ -103,7 +110,8 @@ function spread() {
   el("text", { x: Math.min(x(s.median) + 8, W - 150), y: m.t - 20, class: "val", fill: CORAL }, svg).textContent = `Typical plan ${pct(s.median, 1)}`;
   bins.forEach(b => { if (colW >= 40 && b.plans > 0) el("text", { x: x(b.lo) + colW / 2, y: y(b.plans) - 6, "text-anchor": "middle", class: "val" }, svg).textContent = num(b.plans); });
   for (let v = 0; v <= 0.6; v += 0.1) el("text", { x: x(v), y: H - 28, "text-anchor": "middle" }, svg).textContent = pct(v) + (v > 0.59 ? "+" : "");
-  el("text", { x: (m.l + W - m.r) / 2, y: H - 6, "text-anchor": "middle" }, svg).textContent = "Share of claims denied (plan level)";
+  axisTitle(svg, W < 460 ? "Plan denial rate" : "Denial rate of the plan (share of its claims denied)", (m.l + W - m.r) / 2, H - 6, false);
+  axisTitle(svg, "Number of plans", 16, (m.t + H - m.b) / 2, true);
   table("spreadTable", `Number of plans by denial rate (${num(s.n)} plans with at least 1,000 claims)`, ["Denial rate", "Plans"],
     bins.map((b, i) => [i === n - 1 ? `${pct(b.lo)} or more` : `${pct(b.lo)} to under ${pct(b.hi)}`, num(b.plans)]));
 }

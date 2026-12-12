@@ -60,7 +60,7 @@
     <h2 id="often-h">1. How Often Are Claims Denied?</h2>
     <figure>
       <p class="finding" id="oftenFinding"></p>
-      <p class="how">Each point is one year. The vertical axis starts at zero. Counting rules changed a little in the last three years, so small differences between years should not be over-read.</p>
+      <p class="how">Each point is one year. The horizontal axis is the data year and the vertical axis is the share of claims denied; it starts at zero. Counting rules changed a little in the last three years, so small differences between years should not be over-read.</p>
       <svg class="chart" id="trendChart" role="img" aria-labelledby="trendT trendD"><title id="trendT">Share of claims denied by year</title><desc id="trendD"></desc></svg>
     </figure>
     <details><summary>Show the numbers as a table</summary><div><table id="trendTable"></table></div></details>
@@ -71,6 +71,7 @@
     <figure>
       <p class="finding" id="whyFinding"></p>
       <p class="how">Each bar is the share of denied claims with that reason. The bars add up to 100%.</p>
+      <div class="bars-head" aria-hidden="true"><span>Reason for denial</span><span>Share of all denied claims</span></div>
       <ul class="bars" id="reasonBars" aria-label="Share of denied claims by reason"></ul>
     </figure>
     <details><summary>Show the numbers as a table</summary><div><table id="reasonTable"></table></div></details>
@@ -80,8 +81,8 @@
     <h2 id="differ-h">3. Do Plans Differ a Lot?</h2>
     <figure>
       <p class="finding" id="differFinding"></p>
-      <p class="how">Each column counts plans whose denial rate falls in a 5-point range. Only plans with at least 1,000 claims are included.</p>
-      <svg class="chart" id="spreadChart" role="img" aria-labelledby="spreadT spreadD"><title id="spreadT">Number of plans by denial rate</title><desc id="spreadD"></desc></svg>
+      <p class="how">This is a histogram: it groups plans into 5-point ranges of denial rate and counts the plans in each range. The horizontal axis is the denial rate and the vertical axis is the number of plans, so a taller column means more plans. Only plans with at least 1,000 claims are included.</p>
+      <svg class="chart" id="spreadChart" role="img" aria-labelledby="spreadT spreadD"><title id="spreadT">Histogram: number of plans by denial rate</title><desc id="spreadD"></desc></svg>
     </figure>
     <details><summary>Show the numbers as a table</summary><div><table id="spreadTable"></table></div></details>
   </section>
@@ -91,6 +92,7 @@
     <figure>
       <p class="finding" id="appealsFinding"></p>
       <p class="how">Each bar is the share of internal appeals (the insurer reviewing its own decision) that ended with the denial reversed.</p>
+      <div class="bars-head" aria-hidden="true"><span>Data year</span><span>Share of internal appeals overturned</span></div>
       <ul class="bars" id="appealBars" aria-label="Share of internal appeals overturned by year"></ul>
     </figure>
     <details><summary>Show the numbers as a table</summary><div><table id="appealTable"></table></div></details>
