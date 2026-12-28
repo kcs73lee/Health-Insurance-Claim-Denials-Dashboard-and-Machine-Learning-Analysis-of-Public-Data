@@ -36,7 +36,7 @@ p { margin:.4rem 0 .8rem; }
 .finding { font-size:1.2rem; font-weight:600; margin:0 0 .3rem; }
 .how { color:var(--muted); margin:0 0 1rem; }
 
-.intro-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(225px,1fr)); gap:1.2rem 1.6rem; margin-top:1rem; }
+.intro-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:1.2rem 1.6rem; margin-top:1rem; }
 .intro-grid div { border-top:3px solid var(--teal); padding-top:.6rem; }
 .intro-grid p { margin:.2rem 0 0; }
 ol.questions { margin:.4rem 0 0 1.2rem; padding:0; } ol.questions li { margin:.3rem 0; }
@@ -50,13 +50,15 @@ dl.terms { display:grid; grid-template-columns:max-content 1fr; gap:.4rem 1.2rem
 figure { margin:0; }
 .chart { width:100%; display:block; }
 .chart text { font:14px "Segoe UI",system-ui,Arial,sans-serif; fill:var(--muted); }
+.chart text.axis-t { fill:var(--ink); font-weight:600; }
 .chart text.val { fill:var(--ink); font-weight:700; paint-order:stroke; stroke:var(--panel); stroke-width:4px; stroke-linejoin:round; }
 .chart .grid-l { stroke:var(--grid); } .chart .axis-l { stroke:var(--axis); }
+.bars-head { display:grid; grid-template-columns:minmax(9rem,16rem) 1fr; gap:.3rem .8rem; padding:.35rem 0; border-bottom:1px solid var(--axis); font-weight:600; }
 .bars { list-style:none; margin:0; padding:0; }
 .bars li { display:grid; grid-template-columns:minmax(9rem,16rem) 1fr 4.2rem; gap:.3rem .8rem; align-items:center; padding:.35rem 0; }
 .bars .bar { background:var(--track); height:1.15rem; border-radius:2px; } .bars .bar i { display:block; height:100%; border-radius:2px; }
 .bars .v { text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
-@media (max-width:560px) { .bars li { grid-template-columns:1fr 4rem; } .bars li .l { grid-column:1 / -1; } }
+@media (max-width:560px) { .bars-head { grid-template-columns:1fr auto; } .bars li { grid-template-columns:1fr 4rem; } .bars li .l { grid-column:1 / -1; } }
 
 details { margin-top:.9rem; border:1px solid var(--axis); border-radius:4px; }
 summary { cursor:pointer; padding:.6rem .9rem; min-height:44px; font-weight:600; color:var(--teal); }

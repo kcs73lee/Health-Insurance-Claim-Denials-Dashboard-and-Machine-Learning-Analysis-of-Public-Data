@@ -2,14 +2,14 @@
 
 ## Project Overview
 
-This project analyses how often health insurers deny claims, how much plans differ, and whether machine learning can predict a plan's denial rate. A denied claim can leave a patient with an unexpected bill or a delay in care, and leaves providers and payers with rework and appeals. The practical aim is to give them an evidence-based picture: how common denials are, whether a given denial rate is typical or unusual compared with other plans, and how often a denial is reversed on appeal, since a denial is often not the final word. It uses real public data: insurer-reported claim and denial totals for ACA Marketplace health plans from the CMS "Transparency in Coverage" files (2022 to 2026 releases). Claim-level denial data is private, so these plan-level and insurer-level counts are the closest real public source. They are aggregated, self-reported and unaudited, not individual claims. The report follows the full workflow in Python, from retrieving and cleaning the data to modelling, validation and results, with the code and its output shown at every step.
+This project analyses how often health insurers deny claims, how much plans differ, and whether machine learning can predict a plan's denial rate. A denied claim can leave a patient with an unexpected bill or a delay in care, and leaves providers and payers with rework and appeals. The practical aim is to give them an evidence-based picture: how common denials are, whether a given denial rate is typical or unusual compared with other plans, and how often a denial is reversed on appeal, since a denial is often not the final word. It uses real public data: insurer-reported claim and denial totals for ACA Marketplace health plans from the CMS "Transparency in Coverage" files (2022 to 2027 releases, data years 2020 to 2025; CMS reports each year's claims two years later, so 2025, in the 2027 release published October 2026, is the latest year that exists). Claim-level denial data is private, so these plan-level and insurer-level counts are the closest real public source. They are aggregated, self-reported and unaudited, not individual claims. The report follows the full workflow in Python, from retrieving and cleaning the data to modelling, validation and results, with the code and its output shown at every step.
 
 **Key results**
 
-- **Denials:** across 11,153 usable plan-years from 226 insurers in 33 states (data years 2020 to 2024), about 1 in 5 claims is denied (16.6% to 21.3% by year). The middle 80 percent of plans deny between 8.5% and 29.1%, and the insurer and year alone explain 81% of that variation.
-- **Appeals:** 33% to 44% of internal appeals reversed the denial, but only about 0.1 to 0.4 appeals are filed per 100 denials. The 2023 figure is inflated by a single insurer that filed 58% of that year's appeals.
-- **Predicting for insurers the models had never seen** (from state, metal level, plan type, market and year): best was "State average" (a no-learning baseline) at a typical miss of 5.50 percentage points against 5.51 for guessing the overall average; LightGBM was reliably worse than the average (+0.74 points, 95% range +0.20 to +1.30). The same holds when whole companies or brands are held out together (Step 8f).
-- **Forecasting 2023 and 2024** with the insurer's previous-year rate added: best "LightGBM" at 4.73 points against 5.06 for the average; paired comparison with the average: no clear difference for all 3 models.
+- **Denials:** across 13,497 usable plan-years from 241 insurers in 33 states (data years 2020 to 2025), about 1 in 5 claims is denied (16.6% to 21.3% by year). The middle 80 percent of plans deny between 8.9% and 28.8%, and the insurer and year alone explain 80% of that variation.
+- **Appeals:** 27% to 44% of internal appeals reversed the denial, but only about 0.1 to 0.4 appeals are filed per 100 denials. The 2023 figure is inflated by a single insurer that filed 58% of that year's appeals. Data year 2025 counts claims appeals only (CMS split the count in the 2027 release), so its lower share may not be directly comparable.
+- **Predicting for insurers the models had never seen** (from state, metal level, plan type, market and year): best was "Overall average" (a no-learning baseline) at a typical miss of 5.51 percentage points against 5.51 for guessing the overall average; LightGBM was reliably worse than the average (+0.83 points, 95% range +0.29 to +1.42). The same holds when whole companies or brands are held out together (Step 8f).
+- **Forecasting 2023 to 2025** with the insurer's previous-year rate added: best "LightGBM" at 5.01 points against 5.07 for the average; paired comparison with the average: no clear difference for all 3 models.
 - **Bottom line:** no learning model was reliably better than guessing the average on these plan details. That does not prove prediction is impossible. Tuned or better-chosen models, more years of data and more informative features may do better, but none of that was tested here (see Step 9). A practical predictor would most likely need claim-level detail, which is private.
 
 **Disclaimer: Research and learning use only. This is not a billing, coding, compliance or clinical tool, and nothing here says anything about a particular insurer, plan or claim.**
@@ -165,12 +165,13 @@ print(f"{len(releases)} releases, {sum(r['bytes'] for r in releases) / 1e6:.1f} 
 | 2024 | cached | 995,022 | Mon, 27 Oct 2025 15:45:21 GMT | 64adb2cb99150f56... | Transparency_In_Coverage_PUF.xlsx |
 | 2025 | cached | 1,050,914 | Mon, 27 Oct 2025 15:45:56 GMT | c69605b318642977... | transparency-in-coverage-puf.xlsx |
 | 2026 | cached | 999,595 | Tue, 28 Oct 2025 19:24:13 GMT | bcdc435e97bcd954... | Transparency_in_Coverage_PUF.xlsx |
+| 2027 | cached | 1,389,304 | Fri, 30 Oct 2026 13:15:31 GMT | 72f64531e10f69e0... | transparency-in-coverage-puf.xlsx |
 
 Output:
 
 ```text
 source pattern: https://download.cms.gov/marketplace-puf/<year>/transparency-in-coverage-puf.zip
-5 releases, 4.7 MB of zip files in data/real_tic/
+6 releases, 6.1 MB of zip files in data/real_tic/
 ```
 
 **Reproducibility check.** The strongest test of a retrieval script is that it rebuilds the data from nothing. This cell downloads the 2022 release again into a throwaway folder and compares its SHA-256 fingerprint with the copy used by the rest of the report. (If the machine is offline the check is skipped, and the report says so.)
@@ -219,7 +220,7 @@ show(sheets)
 Output:
 
 ```text
-rows read from every sheet: 30241 | columns across all layouts: 57
+rows read from every sheet: 34783 | columns across all layouts: 105
 ```
 
 | puf_year | Ind QHP | Ind SADP | SHOP | columns_with_data |
@@ -229,8 +230,9 @@ rows read from every sheet: 30241 | columns across all layouts: 57
 | 2024 | 5,050 | 727 | 287 | 45 |
 | 2025 | 4,541 | 699 | 184 | 46 |
 | 2026 | 4,159 | 652 | 145 | 46 |
+| 2027 | 3,717 | 723 | 102 | 67 |
 
-The 2022 and 2023 releases fill 32 columns and the 2024 and later releases fill 45 or 46. **CMS changed the layout between releases**, so the files cannot simply be stacked and used as they are.
+The 2022 and 2023 releases fill 32 columns, the 2024 to 2026 releases fill 45 or 46, and the 2027 release fills 67. **CMS changed the layout between releases**, so the files cannot simply be stacked and used as they are.
 
 ## Step 3. Explore the Raw Data and Find the Traps
 
@@ -267,6 +269,8 @@ A few of the 2024+ columns that split claims by network:
 
 From 2024 the claim counts are split into **in-network** and **out-of-network**; earlier releases give one total. The cleaning step has to add the two parts for 2024 and later.
 
+The 2027 release (data year 2025) changed the layout again: plan counts are split four ways (in or out of network, behavioral health or not), each denial reason is split in and out of network, the issuer columns are spelled `Out_Of_Network`, and appeals are reported separately for claims and for pre-service benefit requests. A column the cleaner does not recognise would not raise an error, it would just give missing counts, so `real_tic.build` now stops with an error if any release gives too few usable rows, and regression tests cover the 2027 layout. Only the appeals about claims are used for 2025; the older releases give one appeals count whose scope is not stated, so the 2025 appeals figure may not be directly comparable.
+
 ### 3b. Suppressed and missing values
 
 CMS replaces small or unavailable counts with markers such as `*`, `**`, `***` and `N/A`. Those are text, not numbers, so they must become "missing" (never zero).
@@ -291,8 +295,9 @@ note(f"Between {quality.usable_number.min():.0%} and {quality.usable_number.max(
 | 2024 | 5,337 | 4.0% | 60.6% | 35.4% |
 | 2025 | 4,725 | 0.3% | 44.4% | 55.3% |
 | 2026 | 4,304 | 0.1% | 37.4% | 62.5% |
+| 2027 | 3,819 | 0.0% | 100.0% | 0.0% |
 
-> **Finding:** Between 33% and 62% of medical plan rows have a usable received-claims count in each release. The rest are suppressed or blank (the Excel reader already turns `N/A` into blank), so they cannot be used for rates.
+> **Finding:** Between 0% and 62% of medical plan rows have a usable received-claims count in each release. The rest are suppressed or blank (the Excel reader already turns `N/A` into blank), so they cannot be used for rates.
 
 ### 3c. The column-name trap
 
@@ -359,7 +364,7 @@ Source, `src/health_claim_denials/real_tic.py`:
 
 ```python
 def clean(raw: pd.DataFrame):
-    kind = raw["QHP or SADP?"].combine_first(raw["QHP/SADP"]) if "QHP or SADP?" in raw else raw["QHP/SADP"]
+    kind = raw.get("QHP or SADP?", pd.Series(index=raw.index, dtype=object)).combine_first(raw.get("QHP/SADP", pd.Series(index=raw.index, dtype=object)))
     d = raw[kind.astype(str).str.upper().str.contains("QHP") & (raw["market"] != "Ind SADP")].copy()
     d["data_year"] = d["puf_year"] - LAG
     d["state"], d["issuer_id"], d["plan_id"] = d["State"], d["Issuer_ID"].astype(str), d["Plan_ID"].astype(str)
@@ -378,6 +383,13 @@ def clean(raw: pd.DataFrame):
                                 pick(d, ["Plan_Number_Claims_Denied"]))
     for k, names in REASONS.items():
         d[k] = pick(d, names)
+    new = d["puf_year"] >= NEW_LAYOUT_FROM   ## 2027+ layout: overwrite those rows (the old column names are empty for them)
+    if new.any():
+        d["plan_received"] = np.where(new, total(d, [f"Plan_Number_Claims_Received_{n}_{b}" for n in NETWORKS for b in BH_SPLIT]), d["plan_received"])
+        d["plan_denied"] = np.where(new, total(d, [f"Plan_Number_Claims_Denied_{n}_{b}" for n in NETWORKS for b in BH_SPLIT]), d["plan_denied"])
+        for k, stems in REASONS_2027.items():
+            d[k] = np.where(new, total(d, [f"{st}_{n}" for st in stems for n in NETWORKS]), d[k])
+        d["reason_out_of_network"] = np.where(new, pick(d, ["Plan_Number_Claims_Denied_Due_To_Out_Of_Network_Provider"]), d["reason_out_of_network"])
 
     ## Issuer level (repeated on every plan row of the issuer, so it is de-duplicated later).
     d["issuer_received"] = np.where(split, add_counts(pick(d, ["Issuer_Claims_Received_In_Network"]), pick(d, ["Issuer_Claims_Received_Out_of_Network"])),
@@ -387,6 +399,12 @@ def clean(raw: pd.DataFrame):
     for k, n in {"int_filed": "Issuer_Internal_Appeals_Filed", "int_over": "Issuer_Number_Internal_Appeals_Overturned",
                  "ext_filed": "Issuer_External_Appeals_Filed", "ext_over": "Issuer_Number_External_Appeals_Overturned"}.items():
         d[k] = pick(d, [n])
+    if new.any():   ## 2027+: appeals about claims only; the separate pre-service benefit request appeals are NOT added (scope of the older count is not stated)
+        d["issuer_received"] = np.where(new, total(d, [f"Issuer_Claims_Received_{n}" for n in NETWORKS]), d["issuer_received"])
+        d["issuer_denied"] = np.where(new, total(d, [f"Issuer_Claims_Denied_{n}" for n in NETWORKS]), d["issuer_denied"])
+        for k, n in {"int_filed": "Issuer_Internal_Appeals_Claims_Filed", "int_over": "Issuer_Number_Internal_Appeals_Claims_Overturned",
+                     "ext_filed": "Issuer_External_Appeals_Claims_Filed", "ext_over": "Issuer_Number_External_Appeals_Claims_Overturned"}.items():
+            d[k] = np.where(new, pick(d, [n]), d[k])
     keep = ["puf_year", "data_year", "market", "state", "issuer_id", "issuer_name", "plan_id", "plan_type", "metal", "issuer_new",
             "plan_received", "plan_denied", *REASONS, "issuer_received", "issuer_denied", "int_filed", "int_over", "ext_filed", "ext_over"]
     return d[keep].reset_index(drop=True)
@@ -438,20 +456,20 @@ note(f"Only {len(plans) / len(d):.0%} of plan records have usable counts (the re
 
 | step | plan_rows |
 |---|---|
-| Medical plan-year records | 26,783 |
-| have a received-claims count | 11,648 |
-| also have a denied-claims count | 11,466 |
-| received is above zero | 11,155 |
-| denied is not above received (usable) | 11,153 |
+| Medical plan-year records | 30,600 |
+| have a received-claims count | 14,020 |
+| also have a denied-claims count | 13,837 |
+| received is above zero | 13,499 |
+| denied is not above received (usable) | 13,497 |
 
 Output:
 
 ```text
 
-insurer-year rows: 862 | states: 33 | insurers: 226
+insurer-year rows: 1003 | states: 33 | insurers: 241
 ```
 
-> **Finding:** Only 42% of plan records have usable counts (the rest are suppressed, blank or inconsistent), so plan-level results (the spread and the models) describe those plans, which may differ from the plans that did not report clearly. The national trend in Step 5 uses the insurer totals (862 insurer-years) instead, and Step 5a cross-checks it against the plan table.
+> **Finding:** Only 44% of plan records have usable counts (the rest are suppressed, blank or inconsistent), so plan-level results (the spread and the models) describe those plans, which may differ from the plans that did not report clearly. The national trend in Step 5 uses the insurer totals (1003 insurer-years) instead, and Step 5a cross-checks it against the plan table.
 
 ```python
 by_year = pd.DataFrame({"all": d.groupby("data_year").size(), "usable": plans.groupby("data_year").size()})
@@ -467,7 +485,7 @@ ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
 fig_alt(f"Stacked bar chart by data year of medical plan records, with {int(usable.sum()):,} of {len(d):,} usable for denial rates.", "step4_cleaning_funnel")
 ```
 
-![Stacked bar chart by data year of medical plan records, with 11,153 of 26,783 usable for denial rates.](reports/figures/step4_cleaning_funnel.png)
+![Stacked bar chart by data year of medical plan records, with 13,497 of 30,600 usable for denial rates.](reports/figures/step4_cleaning_funnel.png)
 
 ### Structure of the prepared tables
 The cleaned data is saved as two tidy tables (one row per plan-year, one row per insurer-year) so every later step starts from the same prepared files, not from the raw spreadsheets. This is the column list ("data dictionary") of the plan table, followed by a check that the saved files match what was just built.
@@ -490,35 +508,35 @@ for name, frame in {"tic_plans": plans, "tic_issuers": issuers}.items():
 
 | column | type | non_missing | example |
 |---|---|---|---|
-| puf_year | int64 | 11,153 | 2022 |
-| data_year | int64 | 11,153 | 2020 |
-| market | str | 11,153 | Individual |
-| state | str | 11,153 | AK |
-| issuer_id | str | 11,153 | 77963 |
-| issuer_name | str | 11,153 | (insurer name, not shown) |
-| plan_id | str | 11,153 | 77963AK0010001 |
-| plan_type | str | 11,153 | PPO |
-| metal | str | 11,153 | Gold |
-| issuer_new | int8 | 11,153 | 0 |
-| plan_received | float64 | 11,153 | 2573.0 |
-| plan_denied | float64 | 11,153 | 181.0 |
-| reason_referral | float64 | 10,111 | 20.0 |
-| reason_out_of_network | float64 | 5,857 | 37.0 |
-| reason_excluded | float64 | 10,212 | 37.0 |
-| reason_not_medically_necessary | float64 | 5,409 | 21.0 |
-| reason_behavioral_health_necessity | float64 | 8,411 | 0.0 |
-| reason_benefit_limit | float64 | 5,736 | 272.0 |
-| reason_not_covered | float64 | 5,927 | 1674.0 |
-| reason_experimental | float64 | 4,365 | 140.0 |
-| reason_administrative | float64 | 6,513 | 2891.0 |
-| reason_other | float64 | 10,787 | 152.0 |
-| denial_rate | float64 | 11,153 | 0.07034589972794403 |
+| puf_year | int64 | 13,497 | 2022 |
+| data_year | int64 | 13,497 | 2020 |
+| market | str | 13,497 | Individual |
+| state | str | 13,497 | AK |
+| issuer_id | str | 13,497 | 77963 |
+| issuer_name | str | 13,497 | (insurer name, not shown) |
+| plan_id | str | 13,497 | 77963AK0010001 |
+| plan_type | str | 13,497 | PPO |
+| metal | str | 13,497 | Gold |
+| issuer_new | int8 | 13,497 | 0 |
+| plan_received | float64 | 13,497 | 2573.0 |
+| plan_denied | float64 | 13,497 | 181.0 |
+| reason_referral | float64 | 12,425 | 20.0 |
+| reason_out_of_network | float64 | 7,950 | 37.0 |
+| reason_excluded | float64 | 12,539 | 37.0 |
+| reason_not_medically_necessary | float64 | 7,699 | 21.0 |
+| reason_behavioral_health_necessity | float64 | 10,733 | 0.0 |
+| reason_benefit_limit | float64 | 8,056 | 272.0 |
+| reason_not_covered | float64 | 8,238 | 1674.0 |
+| reason_experimental | float64 | 6,582 | 140.0 |
+| reason_administrative | float64 | 8,845 | 2891.0 |
+| reason_other | float64 | 13,114 | 152.0 |
+| denial_rate | float64 | 13,497 | 0.07034589972794403 |
 
 Output:
 
 ```text
-data/tic_plans.parquet: 11,153 rows x 23 columns, identical to the table just built
-data/tic_issuers.parquet: 862 rows x 13 columns, identical to the table just built
+data/tic_plans.parquet: 13,497 rows x 23 columns, identical to the table just built
+data/tic_issuers.parquet: 1,003 rows x 13 columns, identical to the table just built
 ```
 
 **Data year.** CMS says each release holds claims from two plan years earlier, so data year is the release year minus 2. That comes from the CMS description, not from anything inside the files, so it has not been confirmed independently.
@@ -541,7 +559,7 @@ for x, y in zip(trend.data_year, trend.rate * 100):
 ax.set(ylim=(0, 30), xlabel="Data year", ylabel="Claims denied (%)", title="Share of claims denied, all reporting insurers")
 ax.set_xticks(trend.data_year)
 fig_alt("Line chart of the share of claims denied by data year: " + ", ".join(f"{int(a)} {b:.1%}" for a, b in zip(trend.data_year, trend.rate)) + ".", "step5a_trend")
-note(f"About 1 in 5 claims is denied: from {trend.rate.min():.1%} ({int(trend.data_year[trend.rate.idxmin()])}) to {trend.rate.max():.1%} ({int(trend.data_year[trend.rate.idxmax()])}). The counting method changed in the 2024 release, so small year-to-year moves should not be over-read.")
+note(f"About 1 in 5 claims is denied: from {trend.rate.min():.1%} ({int(trend.data_year[trend.rate.idxmin()])}) to {trend.rate.max():.1%} ({int(trend.data_year[trend.rate.idxmax()])}). The counting method changed in the 2024 and 2027 releases, so small year-to-year moves should not be over-read.")
 ```
 
 | data_year | issuers | claims | denied | rate |
@@ -551,10 +569,11 @@ note(f"About 1 in 5 claims is denied: from {trend.rate.min():.1%} ({int(trend.da
 | 2022 | 183 | 404,421,326 | 72,882,205 | 18.0% |
 | 2023 | 184 | 488,985,598 | 104,115,857 | 21.3% |
 | 2024 | 164 | 511,128,470 | 103,764,491 | 20.3% |
+| 2025 | 141 | 610,546,044 | 105,369,588 | 17.3% |
 
-![Line chart of the share of claims denied by data year: 2020 18.3%, 2021 16.6%, 2022 18.0%, 2023 21.3%, 2024 20.3%.](reports/figures/step5a_trend.png)
+![Line chart of the share of claims denied by data year: 2020 18.3%, 2021 16.6%, 2022 18.0%, 2023 21.3%, 2024 20.3%, 2025 17.3%.](reports/figures/step5a_trend.png)
 
-> **Finding:** About 1 in 5 claims is denied: from 16.6% (2021) to 21.3% (2023). The counting method changed in the 2024 release, so small year-to-year moves should not be over-read.
+> **Finding:** About 1 in 5 claims is denied: from 16.6% (2021) to 21.3% (2023). The counting method changed in the 2024 and 2027 releases, so small year-to-year moves should not be over-read.
 
 ```python
 by_plan = plans.groupby("data_year").apply(lambda g: g.plan_denied.sum() / g.plan_received.sum(), include_groups=False)
@@ -572,6 +591,7 @@ note(f"The national rate worked out two independent ways (from the insurer total
 | 2022 | 18.0% | 17.7% | +0.4 |
 | 2023 | 21.3% | 19.9% | +1.3 |
 | 2024 | 20.3% | 20.3% | +0.1 |
+| 2025 | 17.3% | 17.0% | +0.3 |
 
 > **Finding:** The national rate worked out two independent ways (from the insurer totals, and from the usable plan rows) agrees within 0.4 points in every year except 2023, where the two differ by +1.3 points. The plan table covers only plans with usable counts, so some difference is expected.
 
@@ -588,7 +608,7 @@ rs_plot = rs.iloc[::-1]
 ax.barh(rs_plot.reason, rs_plot.share * 100, color=TEAL)
 for i, s in enumerate(rs_plot.share * 100):
     ax.text(s + 0.4, i, f"{s:.1f}%", va="center")
-ax.set(xlabel="Share of denied claims (%)", title="Reasons given for denial (2024 to 2026 releases)", xlim=(0, rs.share.max() * 100 + 6))
+ax.set(xlabel="Share of denied claims (%)", title="Reasons given for denial (2024 to 2027 releases)", xlim=(0, rs.share.max() * 100 + 6))
 ax.grid(axis="y", visible=False)
 fig_alt("Horizontal bar chart of denial reasons; largest is " + f"{rs.reason[0]} at {rs.share[0]:.1%}, then {rs.reason[1]} at {rs.share[1]:.1%}.", "step5b_reasons")
 note(f"Only {n_ok:,} of {n_all:,} plan rows in these releases have reason counts that add up, and the largest group is \"{rs.reason[0]}\" ({rs.share[0]:.0%}), which says little. Treat the split as a rough guide.")
@@ -596,20 +616,20 @@ note(f"Only {n_ok:,} of {n_all:,} plan rows in these releases have reason counts
 
 | reason | share | claims |
 |---|---|---|
-| Other reason | 47.4% | 46,416,958 |
-| Administrative reason | 21.4% | 20,960,942 |
-| Service not covered (excluded) | 11.6% | 11,355,842 |
-| Referral required | 4.9% | 4,753,705 |
-| Out of network | 4.7% | 4,577,117 |
-| Member not covered | 4.1% | 4,042,078 |
-| Benefit limit reached | 3.3% | 3,270,145 |
-| Not medically necessary | 1.9% | 1,871,474 |
-| Not medically necessary (mental health) | 0.6% | 550,164 |
-| Experimental or cosmetic | 0.1% | 116,116 |
+| Other reason | 47.8% | 53,896,883 |
+| Administrative reason | 21.5% | 24,306,691 |
+| Service not covered (excluded) | 11.2% | 12,664,815 |
+| Referral required | 4.9% | 5,527,158 |
+| Out of network | 4.4% | 4,992,031 |
+| Member not covered | 4.3% | 4,902,845 |
+| Benefit limit reached | 3.5% | 3,921,927 |
+| Not medically necessary | 1.7% | 1,952,757 |
+| Not medically necessary (mental health) | 0.5% | 566,844 |
+| Experimental or cosmetic | 0.1% | 138,396 |
 
-![Horizontal bar chart of denial reasons; largest is Other reason at 47.4%, then Administrative reason at 21.4%.](reports/figures/step5b_reasons.png)
+![Horizontal bar chart of denial reasons; largest is Other reason at 47.8%, then Administrative reason at 21.5%.](reports/figures/step5b_reasons.png)
 
-> **Finding:** Only 3,589 of 6,954 plan rows in these releases have reason counts that add up, and the largest group is "Other reason" (47%), which says little. Treat the split as a rough guide.
+> **Finding:** Only 4,227 of 9,298 plan rows in these releases have reason counts that add up, and the largest group is "Other reason" (48%), which says little. Treat the split as a rough guide.
 
 ```python
 pr = plans[plans.puf_year >= 2024].copy()
@@ -623,7 +643,7 @@ overall_other = rs.loc[rs.reason == "Other reason", "share"].iloc[0]
 note(f"These reason counts come from {used.issuer_id.nunique()} insurers and are very uneven. The five insurers with the most \"Other reason\" denials account for {other.iloc[:5].sum() / other.sum():.0%} of all of them, {int((by_insurer.reason_other >= 0.5).sum())} insurers give \"Other reason\" for half or more of their denials, and the typical (median) insurer's \"Other\" share is {by_insurer.reason_other.median():.0%}. The pooled {overall_other:.0%} therefore reflects the largest insurers more than a typical one.")
 ```
 
-> **Finding:** These reason counts come from 125 insurers and are very uneven. The five insurers with the most "Other reason" denials account for 66% of all of them, 33 insurers give "Other reason" for half or more of their denials, and the typical (median) insurer's "Other" share is 32%. The pooled 47% therefore reflects the largest insurers more than a typical one.
+> **Finding:** These reason counts come from 136 insurers and are very uneven. The five insurers with the most "Other reason" denials account for 64% of all of them, 36 insurers give "Other reason" for half or more of their denials, and the typical (median) insurer's "Other" share is 32%. The pooled 48% therefore reflects the largest insurers more than a typical one.
 
 ### 5c. How much do plans differ?
 Plans with at least 1,000 claims (so one or two claims cannot swing the rate).
@@ -650,13 +670,13 @@ note(f"{len(ext[0.6])} of the {sp['n']:,} plans ({len(ext[0.6]) / sp['n']:.2%}) 
 Output:
 
 ```text
-plans with 1,000+ claims: 10,138
-10th percentile 8.5% | median 17.6% | 90th percentile 29.1%
+plans with 1,000+ claims: 12,373
+10th percentile 8.9% | median 17.7% | 90th percentile 28.8%
 ```
 
-![Histogram of denial rates across 10,138 plans; the middle 80 percent lie between 8.5% and 29.1%, median 17.6%.](reports/figures/step5c_spread.png)
+![Histogram of denial rates across 12,373 plans; the middle 80 percent lie between 8.9% and 28.8%, median 17.7%.](reports/figures/step5c_spread.png)
 
-> **Finding:** 23 of the 10,138 plans (0.23%) deny 60% or more of their claims, and 7 plans from 3 insurers deny 80% or more. Such extremes may be real or reporting quirks. They are kept in the analysis, and they are the worst misses of the model in Step 8c.
+> **Finding:** 31 of the 12,373 plans (0.25%) deny 60% or more of their claims, and 10 plans from 3 insurers deny 80% or more. Such extremes may be real or reporting quirks. They are kept in the analysis, and they are the worst misses of the model in Step 8c.
 
 Is that spread explained by what kind of plan it is? Two views, with all data years pooled.
 
@@ -679,18 +699,18 @@ states = group_rates("state").sort_values("rate")
 
 | plan_attribute | value | plans | denial_rate |
 |---|---|---|---|
-| metal | Bronze | 1,914 | 20.7% |
+| metal | Bronze | 2,602 | 20.1% |
 | metal | Bronze Expanded | 1,772 | 16.5% |
-| metal | Catastrophic | 266 | 22.1% |
-| metal | Gold | 2,462 | 17.9% |
-| metal | Platinum | 109 | 15.3% |
-| metal | Silver | 3,615 | 19.0% |
-| plan_type | EPO | 2,703 | 17.7% |
-| plan_type | HMO | 5,194 | 20.2% |
-| plan_type | POS | 622 | 15.4% |
-| plan_type | PPO | 1,619 | 18.2% |
-| market | Individual | 9,949 | 18.8% |
-| market | Small business (SHOP) | 189 | 15.7% |
+| metal | Catastrophic | 293 | 21.8% |
+| metal | Gold | 3,179 | 17.8% |
+| metal | Platinum | 136 | 15.2% |
+| metal | Silver | 4,391 | 18.3% |
+| plan_type | EPO | 3,230 | 17.4% |
+| plan_type | HMO | 6,324 | 19.3% |
+| plan_type | POS | 952 | 16.1% |
+| plan_type | PPO | 1,867 | 17.9% |
+| market | Individual | 12,130 | 18.4% |
+| market | Small business (SHOP) | 243 | 14.8% |
 
 ```python
 y_all, w_all = big.denial_rate.to_numpy(), big.plan_received.to_numpy()
@@ -714,14 +734,14 @@ note(f"Plan type, metal level and market each explain little ({e['Plan type']:.1
 
 | what_is_known_about_the_plan | share_of_variation_explained |
 |---|---|
-| Market | 0.0% |
-| Metal level | 2.3% |
-| Plan type | 3.5% |
-| State | 15.0% |
-| Insurer | 36.8% |
-| Insurer and year | 80.9% |
+| Market | 0.2% |
+| Metal level | 1.6% |
+| Plan type | 2.0% |
+| State | 12.2% |
+| Insurer | 38.7% |
+| Insurer and year | 80.4% |
 
-> **Finding:** Plan type, metal level and market each explain little (3.5%, 2.3% and 0.0%). State explains 15%, which probably reflects which insurers operate there: the insurer alone explains 37%, and the insurer together with the year 81%. Step 7 tests whether such labels can predict denial rates for insurers not yet seen.
+> **Finding:** Plan type, metal level and market each explain little (2.0%, 1.6% and 0.2%). State explains 12%, which probably reflects which insurers operate there: the insurer alone explains 39%, and the insurer together with the year 80%. Step 7 tests whether such labels can predict denial rates for insurers not yet seen.
 
 ```python
 fig, ax = plt.subplots(figsize=(7.5, 3.6))
@@ -733,7 +753,7 @@ ax.set_xticks([])
 fig_alt(f"Dot chart of the claims-weighted denial rate in {len(states)} states, from {states.rate.min():.1%} to {states.rate.max():.1%}.", "step5c_states")
 ```
 
-![Dot chart of the claims-weighted denial rate in 33 states, from 6.7% to 25.9%.](reports/figures/step5c_states.png)
+![Dot chart of the claims-weighted denial rate in 33 states, from 7.0% to 24.6%.](reports/figures/step5c_states.png)
 
 ### 5d. Which insurers are behind the spread?
 Plans of the same insurer tend to look alike. This chart shows each plan (one dot) for the 12 insurers with the most claims in the latest data year. Insurers are labelled A to L instead of by name, because CMS says these numbers are not a measure of quality.
@@ -760,7 +780,7 @@ note(f"Knowing only the insurer and the year explains {share:.0%} of the plan-to
 
 ![Dot plot of plan denial rates for the 12 largest insurers; insurers differ clearly and plans inside an insurer are often close together.](reports/figures/step5d_insurers.png)
 
-> **Finding:** Knowing only the insurer and the year explains 81% of the plan-to-plan variation (weighted R squared). That describes the past; it is not a forecast. It also hints at the modelling problem in Step 6: labels such as state or metal level do not identify the insurer.
+> **Finding:** Knowing only the insurer and the year explains 80% of the plan-to-plan variation (weighted R squared). That describes the past; it is not a forecast. It also hints at the modelling problem in Step 6: labels such as state or metal level do not identify the insurer.
 
 ### 5e. Do appeals work?
 Share of **internal appeals** (asking the insurer to look again) that ended with the denial overturned.
@@ -788,10 +808,11 @@ note(f"{ap.overturned_share.min():.0%} to {ap.overturned_share.max():.0%} of int
 | 2022 | 72,882,205 | 112,979 | 48,414 | 42.9% | 0.16 |
 | 2023 | 104,115,857 | 381,406 | 166,643 | 43.7% | 0.37 |
 | 2024 | 103,764,491 | 270,198 | 89,099 | 33.0% | 0.26 |
+| 2025 | 105,369,588 | 242,628 | 64,998 | 26.8% | 0.23 |
 
-![Bar chart of the share of internal appeals overturned by data year, between 33% and 44%.](reports/figures/step5e_appeals.png)
+![Bar chart of the share of internal appeals overturned by data year, between 27% and 44%.](reports/figures/step5e_appeals.png)
 
-> **Finding:** 33% to 44% of internal appeals reversed the denial, but only about 0.1 to 0.4 appeals are filed per 100 denials, so most denials are never appealed. Appeals that get filed are probably not a random sample of denials.
+> **Finding:** 27% to 44% of internal appeals reversed the denial, but only about 0.1 to 0.4 appeals are filed per 100 denials, so most denials are never appealed. Appeals that get filed are probably not a random sample of denials.
 
 ```python
 rows = []
@@ -806,7 +827,7 @@ top = conc_ap.loc[conc_ap.largest_filer_share.idxmax()]
 appeal_flag = ""
 if top.largest_filer_share > 0.3:
     appeal_flag = f" The {int(top.data_year)} figure is inflated by a single insurer that filed {top.largest_filer_share:.0%} of that year's appeals."
-note(f"In {int(top.data_year)} one insurer filed {top.largest_filer_share:.0%} of all internal appeals, so that year's appeals per 100 denials mostly reflects that one insurer. Leaving the largest filer out of every year, the overturned share ranges from {conc_ap.overturned_without_largest_filer.min():.0%} to {conc_ap.overturned_without_largest_filer.max():.0%} (all insurers: {conc_ap.overturned_all.min():.0%} to {conc_ap.overturned_all.max():.0%}), so the overturn result is not driven by one insurer.")
+note(f"In {int(top.data_year)} one insurer filed {top.largest_filer_share:.0%} of all internal appeals, so that year's appeals per 100 denials mostly reflects that one insurer. Leaving the largest filer out of every year, the overturned share ranges from {conc_ap.overturned_without_largest_filer.min():.0%} to {conc_ap.overturned_without_largest_filer.max():.0%} (all insurers: {conc_ap.overturned_all.min():.0%} to {conc_ap.overturned_all.max():.0%}), so the overturn result is not driven by one insurer. The latest data year (2025) counts only appeals about claims, because the 2027 release reports pre-service appeals separately; the lower 2025 share may partly reflect that change in counting.")
 ```
 
 | data_year | appeals_filed | largest_filer_share | overturned_all | overturned_without_largest_filer |
@@ -816,8 +837,9 @@ note(f"In {int(top.data_year)} one insurer filed {top.largest_filer_share:.0%} o
 | 2022 | 112,979 | 8% | 42.9% | 42.9% |
 | 2023 | 381,406 | 58% | 43.7% | 41.9% |
 | 2024 | 270,198 | 14% | 33.0% | 34.5% |
+| 2025 | 242,628 | 22% | 26.8% | 29.9% |
 
-> **Finding:** In 2023 one insurer filed 58% of all internal appeals, so that year's appeals per 100 denials mostly reflects that one insurer. Leaving the largest filer out of every year, the overturned share ranges from 35% to 43% (all insurers: 33% to 44%), so the overturn result is not driven by one insurer.
+> **Finding:** In 2023 one insurer filed 58% of all internal appeals, so that year's appeals per 100 denials mostly reflects that one insurer. Leaving the largest filer out of every year, the overturned share ranges from 30% to 43% (all insurers: 27% to 44%), so the overturn result is not driven by one insurer. The latest data year (2025) counts only appeals about claims, because the 2027 release reports pre-service appeals separately; the lower 2025 share may partly reflect that change in counting.
 
 ## Step 6. Set Up the Machine Learning Task
 
@@ -829,7 +851,7 @@ note(f"In {int(top.data_year)} one insurer filed {top.largest_filer_share:.0%} o
 
 **Two tests, because one would mislead:**
 - **Test A, a brand-new insurer.** Five-fold cross-validation **grouped by issuer ID** (the insurer's registered ID): every plan with the same issuer ID is in the same fold, so the model is always scored on issuer IDs it never saw. One company can have several issuer IDs, so Step 8f repeats the test holding out whole companies. Without grouping, the model could memorise insurers (see Step 8).
-- **Test B, the future.** Train on data years 2021 and 2022, test on 2023 and 2024, with the insurer's own previous-year rate as an extra feature.
+- **Test B, the future.** Train on data years 2021 and 2022, test on every later year (2023 to 2025), with the insurer's own previous-year rate as an extra feature. This split was fixed before the 2025 data was added; 2025 simply joined the test years.
 
 **Metric.** Weighted mean absolute error in **percentage points** (typical size of the miss), with a 95 percent range from resampling whole insurers 400 times (so insurers with many plans do not make the range look tighter than it is). R squared is measured against guessing the overall average (above 0 is better than the average).
 
@@ -890,17 +912,17 @@ print("Test B plans need the insurer's previous-year rate, so fewer plans qualif
 
 | fold | train_plans | test_plans | test_insurers | insurers_in_both |
 |---|---|---|---|---|
-| 1 | 8,110 | 2,028 | 38 | 0 |
-| 2 | 8,110 | 2,028 | 46 | 0 |
-| 3 | 8,111 | 2,027 | 45 | 0 |
-| 4 | 8,111 | 2,027 | 46 | 0 |
-| 5 | 8,110 | 2,028 | 47 | 0 |
+| 1 | 9,899 | 2,474 | 36 | 0 |
+| 2 | 9,898 | 2,475 | 50 | 0 |
+| 3 | 9,898 | 2,475 | 50 | 0 |
+| 4 | 9,898 | 2,475 | 50 | 0 |
+| 5 | 9,899 | 2,474 | 50 | 0 |
 
 Output:
 
 ```text
 
-Test B: train years [2021, 2022] (3,437 plans), test years [2023, 2024] (4,524 plans)
+Test B: train years [2021, 2022] (3,437 plans), test years [2023, 2024, 2025] (6,609 plans)
 Test B plans need the insurer's previous-year rate, so fewer plans qualify than in Test A.
 ```
 
@@ -970,20 +992,20 @@ note(f"Best on Test A is \"{best_a['model']}\" at {best_a['mae']:.2f} points; gu
 Output:
 
 ```text
-Test A: 10,138 plans from 222 insurers
+Test A: 12,373 plans from 236 insurers
 ```
 
 | model | type | typical_miss_pts | r2_vs_average |
 |---|---|---|---|
-| Overall average | Baseline | 5.51 (4.95 to 6.08) | +0.000 |
-| State average | Baseline | 5.50 (4.89 to 6.11) | -0.002 |
-| Ridge regression | Machine learning | 5.56 (4.90 to 6.22) | -0.022 |
-| LightGBM | Machine learning | 6.26 (5.57 to 6.96) | -0.281 |
-| XGBoost | Machine learning | 6.22 (5.62 to 6.85) | -0.315 |
+| Overall average | Baseline | 5.51 (4.99 to 6.12) | +0.000 |
+| State average | Baseline | 5.80 (5.23 to 6.58) | -0.108 |
+| Ridge regression | Machine learning | 5.83 (5.26 to 6.55) | -0.114 |
+| LightGBM | Machine learning | 6.35 (5.77 to 7.05) | -0.336 |
+| XGBoost | Machine learning | 6.77 (6.11 to 7.51) | -0.519 |
 
-![Test A: plans of insurers the model has never seen: State average 5.50; Overall average 5.51; Ridge regression 5.56; XGBoost 6.22; LightGBM 6.26 percentage points.](reports/figures/step7a_test_a.png)
+![Test A: plans of insurers the model has never seen: Overall average 5.51; State average 5.80; Ridge regression 5.83; LightGBM 6.35; XGBoost 6.77 percentage points.](reports/figures/step7a_test_a.png)
 
-> **Finding:** Best on Test A is "State average" at 5.50 points; guessing the overall average gives 5.51. No learning model beat the simple average.
+> **Finding:** Best on Test A is "Overall average" at 5.51 points; guessing the overall average gives 5.51. No learning model beat the simple average.
 
 ### 7b. Test B: forecast the next years
 
@@ -1008,14 +1030,15 @@ def model_forecast(plans: pd.DataFrame, issuers: pd.DataFrame):
     preds.update(fit_predict(make_models(), Xt, Xd, y, w, tr, te))
     ref = preds["Overall average"]
     rows = [score_row(k, "Baseline" if k in ("Overall average", "Insurer's rate last year") else "Machine learning", WHAT[k], y[te], v, w[te], g.iloc[te], ref) for k, v in preds.items()]
-    return {"n_train": int(len(tr)), "n_test": int(len(te)), "rows": rows}
+    return {"n_train": int(len(tr)), "n_test": int(len(te)), "train_years": sorted(int(v) for v in p["data_year"].iloc[tr].unique()),
+            "test_years": sorted(int(v) for v in p["data_year"].iloc[te].unique()), "rows": rows}
 ```
 
 ```python
 uf = A.model_forecast(plans, issuers)
-print(f"Test B: trained on {uf['n_train']:,} plans (data years 2021 and 2022), tested on {uf['n_test']:,} plans (2023 and 2024)")
+print(f"Test B: trained on {uf['n_train']:,} plans (data years {uf['train_years'][0]} and {uf['train_years'][-1]}), tested on {uf['n_test']:,} plans ({uf['test_years'][0]} to {uf['test_years'][-1]})")
 result_table(uf["rows"])
-plot_models(uf["rows"], "Test B: forecasting 2023 and 2024", "step7b_test_b")
+plot_models(uf["rows"], f"Test B: forecasting {uf['test_years'][0]} to {uf['test_years'][-1]}", "step7b_test_b")
 best_b = min(uf["rows"], key=lambda r: r["mae"])
 avg_b = next(r for r in uf["rows"] if r["model"] == "Overall average")
 last = next(r for r in uf["rows"] if r["model"] == "Insurer's rate last year")
@@ -1026,20 +1049,20 @@ note(f"Best on Test B is \"{best_b['model']}\" at {best_b['mae']:.2f} points ver
 Output:
 
 ```text
-Test B: trained on 3,437 plans (data years 2021 and 2022), tested on 4,524 plans (2023 and 2024)
+Test B: trained on 3,437 plans (data years 2021 and 2022), tested on 6,609 plans (2023 to 2025)
 ```
 
 | model | type | typical_miss_pts | r2_vs_average |
 |---|---|---|---|
-| Overall average | Baseline | 5.06 (4.30 to 5.93) | +0.000 |
-| Insurer's rate last year | Baseline | 5.51 (4.55 to 6.65) | -0.494 |
-| Ridge regression | Machine learning | 4.93 (4.17 to 5.81) | +0.123 |
-| LightGBM | Machine learning | 4.73 (4.18 to 5.52) | +0.079 |
-| XGBoost | Machine learning | 5.41 (4.40 to 6.82) | -0.204 |
+| Overall average | Baseline | 5.07 (4.55 to 5.64) | +0.000 |
+| Insurer's rate last year | Baseline | 5.37 (4.63 to 6.30) | -0.307 |
+| Ridge regression | Machine learning | 5.04 (4.54 to 5.62) | +0.076 |
+| LightGBM | Machine learning | 5.01 (4.44 to 5.64) | -0.003 |
+| XGBoost | Machine learning | 5.77 (4.67 to 7.28) | -0.384 |
 
-![Test B: forecasting 2023 and 2024: LightGBM 4.73; Ridge regression 4.93; Overall average 5.06; XGBoost 5.41; Insurer's rate last year 5.51 percentage points.](reports/figures/step7b_test_b.png)
+![Test B: forecasting 2023 to 2025: LightGBM 5.01; Ridge regression 5.04; Overall average 5.07; Insurer's rate last year 5.37; XGBoost 5.77 percentage points.](reports/figures/step7b_test_b.png)
 
-> **Finding:** Best on Test B is "LightGBM" at 4.73 points versus 5.06 for the overall average (range 4.18 to 5.52). Repeating the insurer's last-year rate misses by 5.51, worse than the average. The ranges overlap, so a gap of a few tenths of a point is within noise.
+> **Finding:** Best on Test B is "LightGBM" at 5.01 points versus 5.07 for the overall average (range 4.44 to 5.64). Repeating the insurer's last-year rate misses by 5.37, worse than the average. The ranges overlap, so a gap of a few tenths of a point is within noise.
 
 ## Step 8. Extra Validation: Where Is the Model Wrong?
 
@@ -1069,8 +1092,8 @@ print(f"Overall-average baseline: {wmae(base):.4f} points")
 Output:
 
 ```text
-LightGBM Test A typical miss re-created: 6.2556 points (matches 6.2556)
-Overall-average baseline: 5.5134 points
+LightGBM Test A typical miss re-created: 6.3458 points (matches 6.3458)
+Overall-average baseline: 5.5108 points
 ```
 
 ### 8a. Calibration: are predictions the right size?
@@ -1103,20 +1126,20 @@ note(f"Predictions span {cal.predicted.min():.1%} to {cal.predicted.max():.1%}, 
 
 | group | plans | predicted | actual |
 |---|---|---|---|
-| 1 | 1,019 | 9.5% | 15.0% |
-| 2 | 1,016 | 13.2% | 16.1% |
-| 3 | 1,020 | 15.5% | 18.5% |
-| 4 | 1,014 | 17.2% | 18.8% |
-| 5 | 1,003 | 18.8% | 19.1% |
-| 6 | 1,011 | 19.9% | 21.3% |
-| 7 | 1,013 | 21.2% | 20.3% |
-| 8 | 1,020 | 22.2% | 20.4% |
-| 9 | 1,011 | 23.7% | 18.1% |
-| 10 | 1,011 | 27.3% | 18.0% |
+| 1 | 1,243 | 8.7% | 15.8% |
+| 2 | 1,235 | 13.8% | 16.9% |
+| 3 | 1,235 | 15.5% | 17.6% |
+| 4 | 1,242 | 17.5% | 17.9% |
+| 5 | 1,278 | 18.8% | 17.6% |
+| 6 | 1,197 | 19.9% | 20.4% |
+| 7 | 1,311 | 21.4% | 19.1% |
+| 8 | 1,158 | 22.9% | 17.9% |
+| 9 | 1,236 | 24.9% | 19.0% |
+| 10 | 1,238 | 29.7% | 19.0% |
 
 ![Calibration chart: average predicted versus actual denial rate in ten groups for unseen insurers, compared with the perfect diagonal.](reports/figures/step8a_calibration.png)
 
-> **Finding:** Predictions span 9.5% to 27.3%, but the actual averages in those ten groups span only 15.0% to 21.3% (correlation of the ten points 0.59). The model is overconfident: it separates plans much more than reality does, and the group it rates highest, 27.3%, actually averaged 18.0%.
+> **Finding:** Predictions span 8.7% to 29.7%, but the actual averages in those ten groups span only 15.8% to 20.4% (correlation of the ten points 0.73). The model is overconfident: it separates plans much more than reality does, and the group it rates highest, 29.7%, actually averaged 19.0%.
 
 ### 8b. Subgroups: who does the model fail?
 Typical miss for LightGBM versus the plain average inside each subgroup. A positive difference means the model is **worse** than guessing the average there.
@@ -1139,24 +1162,25 @@ note(f"LightGBM is worse than the plain average in {len(worse)} of {len(sub)} su
 
 | subgroup | level | plans | lightgbm | average | lightgbm_minus_average |
 |---|---|---|---|---|---|
-| metal level | Bronze | 1,914 | 5.52 | 4.65 | +0.87 |
-| metal level | Bronze Expanded | 1,772 | 6.28 | 5.90 | +0.38 |
-| metal level | Catastrophic | 266 | 8.70 | 7.27 | +1.43 |
-| metal level | Gold | 2,462 | 5.95 | 5.12 | +0.82 |
-| metal level | Platinum | 109 | 4.86 | 5.25 | -0.38 |
-| metal level | Silver | 3,615 | 6.47 | 5.70 | +0.77 |
-| market | Individual | 9,949 | 6.25 | 5.51 | +0.74 |
-| market | Small business (SHOP) | 189 | 7.74 | 6.41 | +1.33 |
-| plan size | 1,000 to 10,000 claims | 3,053 | 7.56 | 7.34 | +0.23 |
-| plan size | 10,000 to 100,000 | 4,723 | 6.55 | 6.28 | +0.27 |
-| plan size | over 100,000 | 2,362 | 6.20 | 5.38 | +0.82 |
-| data year | 2020 | 1,781 | 8.35 | 6.89 | +1.47 |
-| data year | 2021 | 1,987 | 7.38 | 7.08 | +0.30 |
-| data year | 2022 | 1,696 | 6.08 | 5.34 | +0.73 |
-| data year | 2023 | 2,253 | 5.79 | 4.90 | +0.89 |
-| data year | 2024 | 2,421 | 4.90 | 4.38 | +0.52 |
+| metal level | Bronze | 2,602 | 5.84 | 5.05 | +0.79 |
+| metal level | Bronze Expanded | 1,772 | 6.61 | 5.69 | +0.92 |
+| metal level | Catastrophic | 293 | 8.81 | 7.47 | +1.35 |
+| metal level | Gold | 3,179 | 5.52 | 4.86 | +0.65 |
+| metal level | Platinum | 136 | 4.37 | 4.68 | -0.31 |
+| metal level | Silver | 4,391 | 6.63 | 5.75 | +0.88 |
+| market | Individual | 12,130 | 6.36 | 5.52 | +0.84 |
+| market | Small business (SHOP) | 243 | 4.00 | 4.40 | -0.41 |
+| plan size | 1,000 to 10,000 claims | 3,606 | 7.61 | 7.12 | +0.49 |
+| plan size | 10,000 to 100,000 | 5,751 | 7.08 | 5.97 | +1.10 |
+| plan size | over 100,000 | 3,016 | 6.23 | 5.43 | +0.80 |
+| data year | 2020 | 1,781 | 8.51 | 6.63 | +1.89 |
+| data year | 2021 | 1,987 | 7.47 | 6.92 | +0.55 |
+| data year | 2022 | 1,696 | 5.49 | 5.21 | +0.27 |
+| data year | 2023 | 2,253 | 5.42 | 5.01 | +0.41 |
+| data year | 2024 | 2,421 | 4.93 | 4.48 | +0.46 |
+| data year | 2025 | 2,235 | 7.09 | 5.63 | +1.47 |
 
-> **Finding:** LightGBM is worse than the plain average in 15 of 16 subgroups (largest gap +1.47 points) and better in 1 (largest gain -0.38). Subgroups with fewer than 30 plans are left out.
+> **Finding:** LightGBM is worse than the plain average in 15 of 17 subgroups (largest gap +1.89 points) and better in 2 (largest gain -0.41). Subgroups with fewer than 30 plans are left out.
 
 ### 8c. The biggest misses
 
@@ -1171,16 +1195,16 @@ note(f"{big_miss:.1%} of plans are missed by more than 20 points. The worst miss
 
 | state | metal | data_year | claims | actual | predicted | miss_points |
 |---|---|---|---|---|---|---|
-| TX | Bronze Expanded | 2020 | 7,296 | 88.1% | 18.0% | -70.1 |
-| NE | Silver | 2023 | 8,023 | 84.9% | 18.6% | -66.3 |
-| TN | Silver | 2020 | 4,881 | 83.3% | 17.6% | -65.7 |
-| NE | Silver | 2024 | 1,768 | 88.7% | 23.8% | -64.9 |
-| TN | Bronze Expanded | 2020 | 5,882 | 81.0% | 16.7% | -64.3 |
-| TN | Bronze Expanded | 2020 | 3,716 | 80.3% | 16.7% | -63.7 |
-| TN | Bronze Expanded | 2020 | 4,577 | 79.7% | 16.7% | -63.0 |
-| TN | Silver | 2020 | 7,345 | 79.2% | 17.6% | -61.6 |
+| TX | Bronze Expanded | 2020 | 7,296 | 88.1% | 18.7% | -69.4 |
+| NE | Silver | 2025 | 1,031 | 89.7% | 21.8% | -67.9 |
+| NE | Silver | 2025 | 1,347 | 88.5% | 21.8% | -66.7 |
+| NE | Silver | 2024 | 1,768 | 88.7% | 22.8% | -66.0 |
+| NE | Silver | 2023 | 8,023 | 84.9% | 19.1% | -65.8 |
+| NE | Silver | 2025 | 5,831 | 85.8% | 21.8% | -64.0 |
+| TN | Silver | 2020 | 4,881 | 83.3% | 19.3% | -64.0 |
+| TN | Bronze Expanded | 2020 | 5,882 | 81.0% | 17.7% | -63.2 |
 
-> **Finding:** 4.2% of plans are missed by more than 20 points. The worst misses are plans with actual denial rates of 80% or more while the model predicted about 18%. Such extreme rates may be real or may be reporting quirks; the data cannot tell which, and plan labels do not predict them.
+> **Finding:** 3.9% of plans are missed by more than 20 points. The worst misses are plans with actual denial rates of 81% or more while the model predicted about 22%. Such extreme rates may be real or may be reporting quirks; the data cannot tell which, and plan labels do not predict them.
 
 ### 8d. What a leaky test would have claimed
 The wrong way to test: split plans **at random** and give the model the insurer's ID. Other plans of the same insurer and year are then in the training data, so the model just remembers the insurer. This is shown only to demonstrate the trap. **Do not read it as a real result.**
@@ -1201,10 +1225,10 @@ note(f"The leaky test reports a miss of {wmae(leaky):.2f} points, far better tha
 
 | test | lightgbm_typical_miss_pts |
 |---|---|
-| Honest: unseen insurers (Test A) | 6.26 |
-| Wrong: random split, insurer ID given | 2.49 |
+| Honest: unseen insurers (Test A) | 6.35 |
+| Wrong: random split, insurer ID given | 2.45 |
 
-> **Finding:** The leaky test reports a miss of 2.49 points, far better than the honest 6.26, and would have made the model look strong. It cannot be used for a plan from an insurer that is not in the data, which is why Test A groups by insurer.
+> **Finding:** The leaky test reports a miss of 2.45 points, far better than the honest 6.35, and would have made the model look strong. It cannot be used for a plan from an insurer that is not in the data, which is why Test A groups by insurer.
 
 ### 8e. Is each model really better or worse than the average? A paired comparison
 Overlapping ranges in Step 7 are a cautious test, because every model is scored on the same plans. A **paired** comparison resamples whole insurers (1,000 times) and measures the **difference in typical miss between a model and the overall average**. If the 95 percent range of the difference stays below zero the model is reliably better; above zero reliably worse; across zero, no clear difference.
@@ -1244,12 +1268,12 @@ note("Negative means better than guessing the average. " + "; ".join(f"{r.model}
 
 | test | model | difference | low | high | verdict |
 |---|---|---|---|---|---|
-| A: unseen insurers | LightGBM | +0.74 | +0.20 | +1.30 | reliably worse |
-| B: forecast | Ridge regression | -0.14 | -0.83 | +0.53 | no clear difference |
-| B: forecast | LightGBM | -0.33 | -0.97 | +0.28 | no clear difference |
-| B: forecast | XGBoost | +0.35 | -0.33 | +1.16 | no clear difference |
+| A: unseen insurers | LightGBM | +0.83 | +0.29 | +1.42 | reliably worse |
+| B: forecast | Ridge regression | -0.03 | -0.61 | +0.57 | no clear difference |
+| B: forecast | LightGBM | -0.06 | -0.48 | +0.43 | no clear difference |
+| B: forecast | XGBoost | +0.70 | -0.17 | +1.94 | no clear difference |
 
-> **Finding:** Negative means better than guessing the average. LightGBM in test A: +0.74 points (+0.20 to +1.30), reliably worse; Ridge regression in test B: -0.14 points (-0.83 to +0.53), no clear difference; LightGBM in test B: -0.33 points (-0.97 to +0.28), no clear difference; XGBoost in test B: +0.35 points (-0.33 to +1.16), no clear difference.
+> **Finding:** Negative means better than guessing the average. LightGBM in test A: +0.83 points (+0.29 to +1.42), reliably worse; Ridge regression in test B: -0.03 points (-0.61 to +0.57), no clear difference; LightGBM in test B: -0.06 points (-0.48 to +0.43), no clear difference; XGBoost in test B: +0.70 points (-0.17 to +1.94), no clear difference.
 
 ### 8f. Robustness: hold out whole companies, not just issuer IDs
 Test A holds out issuer IDs, but one company can sell under several IDs (often one per state). Plans of the same company in different folds could make the models look better than they should on a truly new insurer. This repeats Test A holding out **all IDs of a company together**, matched by name, and then by **brand** (the first word of the name), which is stricter but may lump together unrelated companies that share a first word, such as "Blue". Name matching is crude, so some overlap between related companies can remain.
@@ -1278,17 +1302,17 @@ note(("Under all three groupings no learning model has a lower typical miss than
 Output:
 
 ```text
-issuer IDs: 222 | companies by name: 175 | companies with more than one issuer ID: 19
+issuer IDs: 236 | companies by name: 188 | companies with more than one issuer ID: 19
 ```
 
 | typical miss in points (95% range) | issuer ID (Test A above) | company name | brand (first word of name) |
 |---|---|---|---|
-| Overall average | 5.51 (4.95 to 6.08) | 5.52 (4.89 to 6.15) | 5.50 (4.89 to 6.45) |
-| State average | 5.50 (4.89 to 6.11) | 5.67 (4.95 to 6.33) | 5.45 (4.70 to 6.55) |
-| Ridge regression | 5.56 (4.90 to 6.22) | 5.65 (4.87 to 6.44) | 5.69 (4.98 to 6.79) |
-| LightGBM | 6.26 (5.57 to 6.96) | 6.25 (5.52 to 7.02) | 6.20 (5.60 to 7.15) |
-| XGBoost | 6.22 (5.62 to 6.85) | 6.42 (5.76 to 7.14) | 6.25 (5.70 to 7.34) |
-| groups held out together | 222 | 175 | 87 |
+| Overall average | 5.51 (4.99 to 6.12) | 5.53 (5.02 to 6.15) | 5.49 (4.85 to 6.44) |
+| State average | 5.80 (5.23 to 6.58) | 5.80 (5.28 to 6.42) | 5.56 (4.76 to 6.77) |
+| Ridge regression | 5.83 (5.26 to 6.55) | 6.15 (5.51 to 6.89) | 5.96 (5.22 to 7.08) |
+| LightGBM | 6.35 (5.77 to 7.05) | 6.55 (5.95 to 7.19) | 6.32 (5.63 to 7.29) |
+| XGBoost | 6.77 (6.11 to 7.51) | 6.47 (5.88 to 7.14) | 6.35 (5.59 to 7.53) |
+| groups held out together | 236 | 188 | 95 |
 
 > **Finding:** Under all three groupings no learning model has a lower typical miss than guessing the overall average, so the Test A conclusion does not depend on how insurers are grouped. The ranges widen as the groups get coarser, as expected with fewer independent groups.
 
@@ -1301,25 +1325,25 @@ summary = pd.DataFrame([
     {"question": "How much do plans differ?", "result": f"Middle 80 percent of plans: {sp['p10']:.1%} to {sp['p90']:.1%} (median {sp['median']:.1%}, {sp['n']:,} plans with 1,000+ claims)"},
     {"question": "Do appeals work?", "result": f"{ap.overturned_share.min():.0%} to {ap.overturned_share.max():.0%} of internal appeals overturned the denial"},
     {"question": "Test A: plan details only, unseen insurers", "result": f"Best \"{best_a['model']}\" {best_a['mae']:.2f} points vs overall average {avg_a['mae']:.2f}"},
-    {"question": "Test B: forecast 2023 and 2024", "result": f"Best \"{best_b['model']}\" {best_b['mae']:.2f} points vs overall average {avg_b['mae']:.2f}; last year's rate {last['mae']:.2f}; paired comparison: " + ", ".join(f"{r.model} {r.verdict}" for r in pd_tbl[pd_tbl.test.str.startswith("B")].itertuples())},
+    {"question": f"Test B: forecast {uf['test_years'][0]} to {uf['test_years'][-1]}", "result": f"Best \"{best_b['model']}\" {best_b['mae']:.2f} points vs overall average {avg_b['mae']:.2f}; last year's rate {last['mae']:.2f}; paired comparison: " + ", ".join(f"{r.model} {r.verdict}" for r in pd_tbl[pd_tbl.test.str.startswith("B")].itertuples())},
 ])
 show(summary)
 ```
 
 | question | result |
 |---|---|
-| How often are claims denied? | 16.6% to 21.3% by data year (20.3% in 2024) |
-| How much do plans differ? | Middle 80 percent of plans: 8.5% to 29.1% (median 17.6%, 10,138 plans with 1,000+ claims) |
-| Do appeals work? | 33% to 44% of internal appeals overturned the denial |
-| Test A: plan details only, unseen insurers | Best "State average" 5.50 points vs overall average 5.51 |
-| Test B: forecast 2023 and 2024 | Best "LightGBM" 4.73 points vs overall average 5.06; last year's rate 5.51; paired comparison: Ridge regression no clear difference, LightGBM no clear difference, XGBoost no clear difference |
+| How often are claims denied? | 16.6% to 21.3% by data year (17.3% in 2025) |
+| How much do plans differ? | Middle 80 percent of plans: 8.9% to 28.8% (median 17.7%, 12,373 plans with 1,000+ claims) |
+| Do appeals work? | 27% to 44% of internal appeals overturned the denial |
+| Test A: plan details only, unseen insurers | Best "Overall average" 5.51 points vs overall average 5.51 |
+| Test B: forecast 2023 to 2025 | Best "LightGBM" 5.01 points vs overall average 5.07; last year's rate 5.37; paired comparison: Ridge regression no clear difference, LightGBM no clear difference, XGBoost no clear difference |
 
-**Conclusion.** About one claim in five is denied, plans differ a lot, and a large share of the appeals that are filed succeed. Machine learning on the labels that real public data provides (state, metal level, plan type, market, year) did **not** beat simply guessing the average: on insurers the model had never seen, LightGBM was reliably **worse** than the average (paired comparison, Step 8e). When forecasting later years with the insurer's own previous-year rate added, no model was reliably better or worse than the average; the best point estimate was a small gain that is inside the margin of error. Most of the variation sits with **which insurer** and **which year**, which plan labels cannot see. This is a result for these models, with settings fixed in advance, on these features and this much data. It is not proof that prediction is impossible: tuned or better-chosen models, more years of data and more informative features could do better and might lead to more useful insights, but those are ideas to test (see below), not findings. A model that is actually useful for a team that manages claims and denials would most likely need claim-level detail (procedure, diagnosis, payer rules, documentation), which is private and not in this data.
+**Conclusion.** About one claim in five is denied, plans differ a lot, and a large share of the appeals that are filed succeed. Machine learning on the labels that real public data provides (state, metal level, plan type, market, year) did **not** beat simply guessing the average: on insurers the model had never seen, LightGBM was reliably **worse** than the average (paired comparison, Step 8e). When forecasting later years with the insurer's own previous-year rate added, no model was reliably better or worse than the average; the best point estimate was a negligible gain that is far inside the margin of error. Most of the variation sits with **which insurer** and **which year**, which plan labels cannot see. This is a result for these models, with settings fixed in advance, on these features and this much data. It is not proof that prediction is impossible: tuned or better-chosen models, more years of data and more informative features could do better and might lead to more useful insights, but those are ideas to test (see below), not findings. A model that is actually useful for a team that manages claims and denials would most likely need claim-level detail (procedure, diagnosis, payer rules, documentation), which is private and not in this data.
 
 ### What Could Improve the Results
 These are ideas to test, not findings. Each would have to be judged with the same leakage-safe validation used here, and tuning must never touch the test data.
 - **Tune and refine the models.** Search the settings (for example stronger regularisation, fewer trees) inside each training fold, using insurer-grouped cross-validation. Also try models that share information across plans of the same insurer, or that predict the change from last year's rate instead of the rate itself.
-- **Use more data.** CMS also publishes 2021 and 2027 releases at the same address pattern, which are not used here. More years would give the forecast test enough power to tell a small real gain from noise. Layout changes between releases would need the same care as in Step 4.
+- **Use more data.** CMS also publishes a 2021 release (data year 2019) at the same address pattern, which is not used here. Data year 2026 cannot be added yet: CMS reports claims with a two-year lag, so it would first appear in the 2028 release, which had not been published when this report was built. Adding the 2027 release did not change the Test B conclusion, so a small real gain, if there is one, would need still more data or better features to show. Layout changes between releases need the same care as in Step 4.
 - **Add more informative features.** Insurer-level details (size, number of plans, market share) are the most promising, because the insurer and year explain most of the variation. Other public CMS files describe the same plans, such as plan attributes and rates, and might be joined by plan ID (whether the IDs match was not checked).
 - **Use claim-level data** (procedure, diagnosis, payer rules, documentation) where it can be accessed lawfully. This is where denial prediction is done in practice, and it is not available in public data.
 
@@ -1327,8 +1351,9 @@ These are ideas to test, not findings. Each would have to be judged with the sam
 - **Totals only.** No procedure, diagnosis or patient details, so this cannot say which kinds of claims are denied.
 - **Self-reported and unaudited.** Exchange plans in 33 states only; not employer plans, Medicare or Medicaid. CMS says these counts are not a measure of plan or insurer quality.
 - **Size.** There are over ten thousand usable plan rows, but not tens of thousands.
-- **Data year** is the release year minus 2, from the CMS description; it was not confirmed inside the files.
-- **The counting method changed in 2024** (in-network and out-of-network added up here), so small year-to-year changes may be artefacts.
+- **The data stops at 2025 because of CMS's two-year reporting lag.** The 2027 release (published October 2026) holds data year 2025; data year 2026 would first appear in the 2028 release, which was not yet published (its address returned "not found" on 2026-12-28). 2025 is the latest year that exists, not a year chosen to stop at.
+- **Data year** is the release year minus 2. The CMS data page says so (for the 2027 release: "contains data from PY2025"), but it is not stated inside the files.
+- **The counting method changed in 2024 and 2027** (in-network and out-of-network added up here; in 2027 also behavioral health and non-behavioral health parts, and claims appeals separated from pre-service appeals), so small year-to-year changes, and the lower 2025 appeals figure in particular, may be artefacts. Counts hidden for small numbers are treated as zero when another part of the same total is reported, so totals can be slightly low (in the 2027 release, 305 of 2,372 plan rows with any count had at least one of the four counts hidden; checked once, not part of the pipeline).
 - **Denial reasons are partial and dominated by a few insurers** (see Step 5b).
 - **Model results:** the 95 percent ranges overlap heavily, so small differences between models cannot be told apart from noise (the paired comparison in Step 8e is the sharper test). Hyperparameters were fixed in advance, not tuned, so a tuned model might do better. The calibration check in Step 8 shows the models predict wider differences than actually occur, which is the pattern that regularisation can help, but it also suggests the plan details carry little information, so tuning alone may not be enough. Tuning would have to use nested, insurer-grouped cross-validation to be trusted.
 - **Appeals** are a self-selected sample of denials, and one insurer filed most of the 2023 appeals (Step 5e).
@@ -1337,7 +1362,7 @@ These are ideas to test, not findings. Each would have to be judged with the sam
 - **The source files can change.** CMS can replace a file at its address. The fingerprints in Step 1 identify the exact files used here, and the check in Step 1 shows whether the server still serves the same 2022 file.
 
 ### Verified
-- **Verified by code in this report:** the 2022 release re-downloads byte for byte identical (Step 1); no issuer ID is in both train and test in Test A (and Step 8f holds out whole companies and brands); Test B trains only on earlier years; the cleaned counts add up as shown in Step 4; the Test A numbers were re-created independently in Step 8 and match; the report numbers match `reports/real_metrics.json` (next cell); regression tests cover the column-name trap.
+- **Verified by code in this report:** the 2022 release re-downloads byte for byte identical (Step 1); no issuer ID is in both train and test in Test A (and Step 8f holds out whole companies and brands); Test B trains only on earlier years; the cleaned counts add up as shown in Step 4; the Test A numbers were re-created independently in Step 8 and match; the report numbers match `reports/real_metrics.json` (next cell); regression tests cover the column-name trap and the 2027 layout, and the build stops if a release parses to too few usable rows.
 
 ```python
 import json
@@ -1381,9 +1406,9 @@ any_better = bool((pd_tbl.verdict == "reliably better").any())
 robust_txt = " The same holds when whole companies or brands are held out together (Step 8f)." if robust_ok else " Under company or brand grouping the picture changes (see Step 8f)."
 key_results_md = "\n".join([
     f"- **Denials:** across {len(plans):,} usable plan-years from {issuers.issuer_id.nunique()} insurers in {plans.state.nunique()} states (data years {int(trend.data_year.min())} to {int(trend.data_year.max())}), about 1 in 5 claims is denied ({trend.rate.min():.1%} to {trend.rate.max():.1%} by year). The middle 80 percent of plans deny between {sp['p10']:.1%} and {sp['p90']:.1%}, and the insurer and year alone explain {share:.0%} of that variation.",
-    f"- **Appeals:** {ap.overturned_share.min():.0%} to {ap.overturned_share.max():.0%} of internal appeals reversed the denial, but only about {ap.appeals_per_100_denials.min():.1f} to {ap.appeals_per_100_denials.max():.1f} appeals are filed per 100 denials.{appeal_flag}",
+    f"- **Appeals:** {ap.overturned_share.min():.0%} to {ap.overturned_share.max():.0%} of internal appeals reversed the denial, but only about {ap.appeals_per_100_denials.min():.1f} to {ap.appeals_per_100_denials.max():.1f} appeals are filed per 100 denials.{appeal_flag} Data year 2025 counts claims appeals only (CMS split the count in the 2027 release), so its lower share may not be directly comparable.",
     f"- **Predicting for insurers the models had never seen** (from state, metal level, plan type, market and year): best was \"{best_a['model']}\" ({kind_a}) at a typical miss of {best_a['mae']:.2f} percentage points against {avg_a['mae']:.2f} for guessing the overall average; LightGBM was reliably worse than the average ({row_a.difference:+.2f} points, 95% range {row_a.low:+.2f} to {row_a.high:+.2f}).{robust_txt}",
-    f"- **Forecasting 2023 and 2024** with the insurer's previous-year rate added: best \"{best_b['model']}\" at {best_b['mae']:.2f} points against {avg_b['mae']:.2f} for the average; paired comparison with the average: {verdicts_b}.",
+    f"- **Forecasting {uf['test_years'][0]} to {uf['test_years'][-1]}** with the insurer's previous-year rate added: best \"{best_b['model']}\" at {best_b['mae']:.2f} points against {avg_b['mae']:.2f} for the average; paired comparison with the average: {verdicts_b}.",
     "- **Bottom line:** " + ("at least one model was reliably better than guessing the average (see Step 8e). " if any_better else "no learning model was reliably better than guessing the average on these plan details. That does not prove prediction is impossible. ")
     + "Tuned or better-chosen models, more years of data and more informative features may do better, but none of that was tested here (see Step 9). A practical predictor would most likely need claim-level detail, which is private.",
 ])
@@ -1393,9 +1418,9 @@ print(key_results_md)
 Output:
 
 ```text
-- **Denials:** across 11,153 usable plan-years from 226 insurers in 33 states (data years 2020 to 2024), about 1 in 5 claims is denied (16.6% to 21.3% by year). The middle 80 percent of plans deny between 8.5% and 29.1%, and the insurer and year alone explain 81% of that variation.
-- **Appeals:** 33% to 44% of internal appeals reversed the denial, but only about 0.1 to 0.4 appeals are filed per 100 denials. The 2023 figure is inflated by a single insurer that filed 58% of that year's appeals.
-- **Predicting for insurers the models had never seen** (from state, metal level, plan type, market and year): best was "State average" (a no-learning baseline) at a typical miss of 5.50 percentage points against 5.51 for guessing the overall average; LightGBM was reliably worse than the average (+0.74 points, 95% range +0.20 to +1.30). The same holds when whole companies or brands are held out together (Step 8f).
-- **Forecasting 2023 and 2024** with the insurer's previous-year rate added: best "LightGBM" at 4.73 points against 5.06 for the average; paired comparison with the average: no clear difference for all 3 models.
+- **Denials:** across 13,497 usable plan-years from 241 insurers in 33 states (data years 2020 to 2025), about 1 in 5 claims is denied (16.6% to 21.3% by year). The middle 80 percent of plans deny between 8.9% and 28.8%, and the insurer and year alone explain 80% of that variation.
+- **Appeals:** 27% to 44% of internal appeals reversed the denial, but only about 0.1 to 0.4 appeals are filed per 100 denials. The 2023 figure is inflated by a single insurer that filed 58% of that year's appeals. Data year 2025 counts claims appeals only (CMS split the count in the 2027 release), so its lower share may not be directly comparable.
+- **Predicting for insurers the models had never seen** (from state, metal level, plan type, market and year): best was "Overall average" (a no-learning baseline) at a typical miss of 5.51 percentage points against 5.51 for guessing the overall average; LightGBM was reliably worse than the average (+0.83 points, 95% range +0.29 to +1.42). The same holds when whole companies or brands are held out together (Step 8f).
+- **Forecasting 2023 to 2025** with the insurer's previous-year rate added: best "LightGBM" at 5.01 points against 5.07 for the average; paired comparison with the average: no clear difference for all 3 models.
 - **Bottom line:** no learning model was reliably better than guessing the average on these plan details. That does not prove prediction is impossible. Tuned or better-chosen models, more years of data and more informative features may do better, but none of that was tested here (see Step 9). A practical predictor would most likely need claim-level detail, which is private.
 ```

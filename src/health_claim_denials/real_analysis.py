@@ -111,7 +111,8 @@ def model_unseen(plans: pd.DataFrame):
     return {"n_plans": int(len(p)), "n_insurers": int(g.nunique()), "rows": rows}
 
 
-## Task B: forecast 2023 and 2024 plan denial rates, training on 2021 and 2022, when the insurer's own previous-year rate is known.
+## Task B: forecast plan denial rates for data years 2023 and later, training on 2021 and 2022, when the insurer's own previous-year rate is known.
+## (The split was fixed before the 2025 data was added: 2025 simply joins the test years.)
 def model_forecast(plans: pd.DataFrame, issuers: pd.DataFrame):
     prev = issuers[["data_year", "market", "state", "issuer_id", "denial_rate"]].copy()
     prev["data_year"] += 1
@@ -126,7 +127,8 @@ def model_forecast(plans: pd.DataFrame, issuers: pd.DataFrame):
     preds.update(fit_predict(make_models(), Xt, Xd, y, w, tr, te))
     ref = preds["Overall average"]
     rows = [score_row(k, "Baseline" if k in ("Overall average", "Insurer's rate last year") else "Machine learning", WHAT[k], y[te], v, w[te], g.iloc[te], ref) for k, v in preds.items()]
-    return {"n_train": int(len(tr)), "n_test": int(len(te)), "rows": rows}
+    return {"n_train": int(len(tr)), "n_test": int(len(te)), "train_years": sorted(int(v) for v in p["data_year"].iloc[tr].unique()),
+            "test_years": sorted(int(v) for v in p["data_year"].iloc[te].unique()), "rows": rows}
 
 
 ## Descriptive only (not a prediction): share of plan-to-plan variation that is just "which insurer and year".
@@ -145,6 +147,8 @@ def main():
     total = json.loads((ROOT / "data" / "tic_counts.json").read_text())["medical_plan_records"]
     out = {"counts": {"medical_plan_records": total, "plan_rows": int(len(plans)), "issuer_rows": int(len(issuers)), "plan_claims": float(plans["plan_received"].sum()),
                       "issuer_claims": float(issuers["issuer_received"].sum()), "reason_rows_used": ok, "reason_rows_total": tot,
+                      "reason_puf_years": [int(plans.loc[plans["puf_year"] >= 2024, "puf_year"].min()), int(plans["puf_year"].max())],
+                      "puf_years": [int(plans["puf_year"].min()), int(plans["puf_year"].max())],
                       "states": int(plans["state"].nunique()), "issuers": int(issuers["issuer_id"].nunique())},
            "trend": trend(issuers), "reasons": rs, "spread": spread(plans), "appeals": appeals(issuers), "unseen": model_unseen(plans), "forecast": model_forecast(plans, issuers), "issuer_year_share": insurer_share(plans),
            "versions": {"lightgbm": lgb.__version__, "xgboost": xgb.__version__, "scikit_learn": sklearn.__version__}}

@@ -6,7 +6,7 @@
 #
 # ## Project Overview
 #
-# This project analyses how often health insurers deny claims, how much plans differ, and whether machine learning can predict a plan's denial rate. A denied claim can leave a patient with an unexpected bill or a delay in care, and leaves providers and payers with rework and appeals. The practical aim is to give them an evidence-based picture: how common denials are, whether a given denial rate is typical or unusual compared with other plans, and how often a denial is reversed on appeal, since a denial is often not the final word. It uses real public data: insurer-reported claim and denial totals for ACA Marketplace health plans from the CMS "Transparency in Coverage" files (2022 to 2026 releases). Claim-level denial data is private, so these plan-level and insurer-level counts are the closest real public source. They are aggregated, self-reported and unaudited, not individual claims. The report follows the full workflow in Python, from retrieving and cleaning the data to modelling, validation and results, with the code and its output shown at every step.
+# This project analyses how often health insurers deny claims, how much plans differ, and whether machine learning can predict a plan's denial rate. A denied claim can leave a patient with an unexpected bill or a delay in care, and leaves providers and payers with rework and appeals. The practical aim is to give them an evidence-based picture: how common denials are, whether a given denial rate is typical or unusual compared with other plans, and how often a denial is reversed on appeal, since a denial is often not the final word. It uses real public data: insurer-reported claim and denial totals for ACA Marketplace health plans from the CMS "Transparency in Coverage" files (2022 to 2027 releases, data years 2020 to 2025; CMS reports each year's claims two years later, so 2025, in the 2027 release published October 2026, is the latest year that exists). Claim-level denial data is private, so these plan-level and insurer-level counts are the closest real public source. They are aggregated, self-reported and unaudited, not individual claims. The report follows the full workflow in Python, from retrieving and cleaning the data to modelling, validation and results, with the code and its output shown at every step.
 #
 # **Key results**
 #
@@ -105,7 +105,7 @@ sheets["columns_with_data"] = pd.Series({y: int(g.notna().any().sum()) for y, g 
 show(sheets)
 
 # %% md
-# The 2022 and 2023 releases fill 32 columns and the 2024 and later releases fill 45 or 46. **CMS changed the layout between releases**, so the files cannot simply be stacked and used as they are.
+# The 2022 and 2023 releases fill 32 columns, the 2024 to 2026 releases fill 45 or 46, and the 2027 release fills 67. **CMS changed the layout between releases**, so the files cannot simply be stacked and used as they are.
 
 # %% md
 # ## Step 3. Explore the Raw Data and Find the Traps
@@ -127,6 +127,8 @@ for c in [c for c in only_new if "Network" in c][:6]:
 
 # %% md
 # From 2024 the claim counts are split into **in-network** and **out-of-network**; earlier releases give one total. The cleaning step has to add the two parts for 2024 and later.
+#
+# The 2027 release (data year 2025) changed the layout again: plan counts are split four ways (in or out of network, behavioral health or not), each denial reason is split in and out of network, the issuer columns are spelled `Out_Of_Network`, and appeals are reported separately for claims and for pre-service benefit requests. A column the cleaner does not recognise would not raise an error, it would just give missing counts, so `real_tic.build` now stops with an error if any release gives too few usable rows, and regression tests cover the 2027 layout. Only the appeals about claims are used for 2025; the older releases give one appeals count whose scope is not stated, so the 2025 appeals figure may not be directly comparable.
 #
 # ### 3b. Suppressed and missing values
 #
@@ -251,7 +253,7 @@ for x, y in zip(trend.data_year, trend.rate * 100):
 ax.set(ylim=(0, 30), xlabel="Data year", ylabel="Claims denied (%)", title="Share of claims denied, all reporting insurers")
 ax.set_xticks(trend.data_year)
 fig_alt("Line chart of the share of claims denied by data year: " + ", ".join(f"{int(a)} {b:.1%}" for a, b in zip(trend.data_year, trend.rate)) + ".", "step5a_trend")
-note(f"About 1 in 5 claims is denied: from {trend.rate.min():.1%} ({int(trend.data_year[trend.rate.idxmin()])}) to {trend.rate.max():.1%} ({int(trend.data_year[trend.rate.idxmax()])}). The counting method changed in the 2024 release, so small year-to-year moves should not be over-read.")
+note(f"About 1 in 5 claims is denied: from {trend.rate.min():.1%} ({int(trend.data_year[trend.rate.idxmin()])}) to {trend.rate.max():.1%} ({int(trend.data_year[trend.rate.idxmax()])}). The counting method changed in the 2024 and 2027 releases, so small year-to-year moves should not be over-read.")
 
 # %% code
 by_plan = plans.groupby("data_year").apply(lambda g: g.plan_denied.sum() / g.plan_received.sum(), include_groups=False)
@@ -275,7 +277,7 @@ rs_plot = rs.iloc[::-1]
 ax.barh(rs_plot.reason, rs_plot.share * 100, color=TEAL)
 for i, s in enumerate(rs_plot.share * 100):
     ax.text(s + 0.4, i, f"{s:.1f}%", va="center")
-ax.set(xlabel="Share of denied claims (%)", title="Reasons given for denial (2024 to 2026 releases)", xlim=(0, rs.share.max() * 100 + 6))
+ax.set(xlabel="Share of denied claims (%)", title="Reasons given for denial (2024 to 2027 releases)", xlim=(0, rs.share.max() * 100 + 6))
 ax.grid(axis="y", visible=False)
 fig_alt("Horizontal bar chart of denial reasons; largest is " + f"{rs.reason[0]} at {rs.share[0]:.1%}, then {rs.reason[1]} at {rs.share[1]:.1%}.", "step5b_reasons")
 note(f"Only {n_ok:,} of {n_all:,} plan rows in these releases have reason counts that add up, and the largest group is \"{rs.reason[0]}\" ({rs.share[0]:.0%}), which says little. Treat the split as a rough guide.")
@@ -415,7 +417,7 @@ top = conc_ap.loc[conc_ap.largest_filer_share.idxmax()]
 appeal_flag = ""
 if top.largest_filer_share > 0.3:
     appeal_flag = f" The {int(top.data_year)} figure is inflated by a single insurer that filed {top.largest_filer_share:.0%} of that year's appeals."
-note(f"In {int(top.data_year)} one insurer filed {top.largest_filer_share:.0%} of all internal appeals, so that year's appeals per 100 denials mostly reflects that one insurer. Leaving the largest filer out of every year, the overturned share ranges from {conc_ap.overturned_without_largest_filer.min():.0%} to {conc_ap.overturned_without_largest_filer.max():.0%} (all insurers: {conc_ap.overturned_all.min():.0%} to {conc_ap.overturned_all.max():.0%}), so the overturn result is not driven by one insurer.")
+note(f"In {int(top.data_year)} one insurer filed {top.largest_filer_share:.0%} of all internal appeals, so that year's appeals per 100 denials mostly reflects that one insurer. Leaving the largest filer out of every year, the overturned share ranges from {conc_ap.overturned_without_largest_filer.min():.0%} to {conc_ap.overturned_without_largest_filer.max():.0%} (all insurers: {conc_ap.overturned_all.min():.0%} to {conc_ap.overturned_all.max():.0%}), so the overturn result is not driven by one insurer. The latest data year (2025) counts only appeals about claims, because the 2027 release reports pre-service appeals separately; the lower 2025 share may partly reflect that change in counting.")
 
 # %% md
 # ## Step 6. Set Up the Machine Learning Task
@@ -428,7 +430,7 @@ note(f"In {int(top.data_year)} one insurer filed {top.largest_filer_share:.0%} o
 #
 # **Two tests, because one would mislead:**
 # - **Test A, a brand-new insurer.** Five-fold cross-validation **grouped by issuer ID** (the insurer's registered ID): every plan with the same issuer ID is in the same fold, so the model is always scored on issuer IDs it never saw. One company can have several issuer IDs, so Step 8f repeats the test holding out whole companies. Without grouping, the model could memorise insurers (see Step 8).
-# - **Test B, the future.** Train on data years 2021 and 2022, test on 2023 and 2024, with the insurer's own previous-year rate as an extra feature.
+# - **Test B, the future.** Train on data years 2021 and 2022, test on every later year (2023 to 2025), with the insurer's own previous-year rate as an extra feature. This split was fixed before the 2025 data was added; 2025 simply joined the test years.
 #
 # **Metric.** Weighted mean absolute error in **percentage points** (typical size of the miss), with a 95 percent range from resampling whole insurers 400 times (so insurers with many plans do not make the range look tighter than it is). R squared is measured against guessing the overall average (above 0 is better than the average).
 #
@@ -506,9 +508,9 @@ source(A.model_forecast)
 
 # %% code
 uf = A.model_forecast(plans, issuers)
-print(f"Test B: trained on {uf['n_train']:,} plans (data years 2021 and 2022), tested on {uf['n_test']:,} plans (2023 and 2024)")
+print(f"Test B: trained on {uf['n_train']:,} plans (data years {uf['train_years'][0]} and {uf['train_years'][-1]}), tested on {uf['n_test']:,} plans ({uf['test_years'][0]} to {uf['test_years'][-1]})")
 result_table(uf["rows"])
-plot_models(uf["rows"], "Test B: forecasting 2023 and 2024", "step7b_test_b")
+plot_models(uf["rows"], f"Test B: forecasting {uf['test_years'][0]} to {uf['test_years'][-1]}", "step7b_test_b")
 best_b = min(uf["rows"], key=lambda r: r["mae"])
 avg_b = next(r for r in uf["rows"] if r["model"] == "Overall average")
 last = next(r for r in uf["rows"] if r["model"] == "Insurer's rate last year")
@@ -685,17 +687,17 @@ summary = pd.DataFrame([
     {"question": "How much do plans differ?", "result": f"Middle 80 percent of plans: {sp['p10']:.1%} to {sp['p90']:.1%} (median {sp['median']:.1%}, {sp['n']:,} plans with 1,000+ claims)"},
     {"question": "Do appeals work?", "result": f"{ap.overturned_share.min():.0%} to {ap.overturned_share.max():.0%} of internal appeals overturned the denial"},
     {"question": "Test A: plan details only, unseen insurers", "result": f"Best \"{best_a['model']}\" {best_a['mae']:.2f} points vs overall average {avg_a['mae']:.2f}"},
-    {"question": "Test B: forecast 2023 and 2024", "result": f"Best \"{best_b['model']}\" {best_b['mae']:.2f} points vs overall average {avg_b['mae']:.2f}; last year's rate {last['mae']:.2f}; paired comparison: " + ", ".join(f"{r.model} {r.verdict}" for r in pd_tbl[pd_tbl.test.str.startswith("B")].itertuples())},
+    {"question": f"Test B: forecast {uf['test_years'][0]} to {uf['test_years'][-1]}", "result": f"Best \"{best_b['model']}\" {best_b['mae']:.2f} points vs overall average {avg_b['mae']:.2f}; last year's rate {last['mae']:.2f}; paired comparison: " + ", ".join(f"{r.model} {r.verdict}" for r in pd_tbl[pd_tbl.test.str.startswith("B")].itertuples())},
 ])
 show(summary)
 
 # %% md
-# **Conclusion.** About one claim in five is denied, plans differ a lot, and a large share of the appeals that are filed succeed. Machine learning on the labels that real public data provides (state, metal level, plan type, market, year) did **not** beat simply guessing the average: on insurers the model had never seen, LightGBM was reliably **worse** than the average (paired comparison, Step 8e). When forecasting later years with the insurer's own previous-year rate added, no model was reliably better or worse than the average; the best point estimate was a small gain that is inside the margin of error. Most of the variation sits with **which insurer** and **which year**, which plan labels cannot see. This is a result for these models, with settings fixed in advance, on these features and this much data. It is not proof that prediction is impossible: tuned or better-chosen models, more years of data and more informative features could do better and might lead to more useful insights, but those are ideas to test (see below), not findings. A model that is actually useful for a team that manages claims and denials would most likely need claim-level detail (procedure, diagnosis, payer rules, documentation), which is private and not in this data.
+# **Conclusion.** About one claim in five is denied, plans differ a lot, and a large share of the appeals that are filed succeed. Machine learning on the labels that real public data provides (state, metal level, plan type, market, year) did **not** beat simply guessing the average: on insurers the model had never seen, LightGBM was reliably **worse** than the average (paired comparison, Step 8e). When forecasting later years with the insurer's own previous-year rate added, no model was reliably better or worse than the average; the best point estimate was a negligible gain that is far inside the margin of error. Most of the variation sits with **which insurer** and **which year**, which plan labels cannot see. This is a result for these models, with settings fixed in advance, on these features and this much data. It is not proof that prediction is impossible: tuned or better-chosen models, more years of data and more informative features could do better and might lead to more useful insights, but those are ideas to test (see below), not findings. A model that is actually useful for a team that manages claims and denials would most likely need claim-level detail (procedure, diagnosis, payer rules, documentation), which is private and not in this data.
 #
 # ### What Could Improve the Results
 # These are ideas to test, not findings. Each would have to be judged with the same leakage-safe validation used here, and tuning must never touch the test data.
 # - **Tune and refine the models.** Search the settings (for example stronger regularisation, fewer trees) inside each training fold, using insurer-grouped cross-validation. Also try models that share information across plans of the same insurer, or that predict the change from last year's rate instead of the rate itself.
-# - **Use more data.** CMS also publishes 2021 and 2027 releases at the same address pattern, which are not used here. More years would give the forecast test enough power to tell a small real gain from noise. Layout changes between releases would need the same care as in Step 4.
+# - **Use more data.** CMS also publishes a 2021 release (data year 2019) at the same address pattern, which is not used here. Data year 2026 cannot be added yet: CMS reports claims with a two-year lag, so it would first appear in the 2028 release, which had not been published when this report was built. Adding the 2027 release did not change the Test B conclusion, so a small real gain, if there is one, would need still more data or better features to show. Layout changes between releases need the same care as in Step 4.
 # - **Add more informative features.** Insurer-level details (size, number of plans, market share) are the most promising, because the insurer and year explain most of the variation. Other public CMS files describe the same plans, such as plan attributes and rates, and might be joined by plan ID (whether the IDs match was not checked).
 # - **Use claim-level data** (procedure, diagnosis, payer rules, documentation) where it can be accessed lawfully. This is where denial prediction is done in practice, and it is not available in public data.
 #
@@ -703,8 +705,9 @@ show(summary)
 # - **Totals only.** No procedure, diagnosis or patient details, so this cannot say which kinds of claims are denied.
 # - **Self-reported and unaudited.** Exchange plans in 33 states only; not employer plans, Medicare or Medicaid. CMS says these counts are not a measure of plan or insurer quality.
 # - **Size.** There are over ten thousand usable plan rows, but not tens of thousands.
-# - **Data year** is the release year minus 2, from the CMS description; it was not confirmed inside the files.
-# - **The counting method changed in 2024** (in-network and out-of-network added up here), so small year-to-year changes may be artefacts.
+# - **The data stops at 2025 because of CMS's two-year reporting lag.** The 2027 release (published October 2026) holds data year 2025; data year 2026 would first appear in the 2028 release, which was not yet published (its address returned "not found" on 2026-12-28). 2025 is the latest year that exists, not a year chosen to stop at.
+# - **Data year** is the release year minus 2. The CMS data page says so (for the 2027 release: "contains data from PY2025"), but it is not stated inside the files.
+# - **The counting method changed in 2024 and 2027** (in-network and out-of-network added up here; in 2027 also behavioral health and non-behavioral health parts, and claims appeals separated from pre-service appeals), so small year-to-year changes, and the lower 2025 appeals figure in particular, may be artefacts. Counts hidden for small numbers are treated as zero when another part of the same total is reported, so totals can be slightly low (in the 2027 release, 305 of 2,372 plan rows with any count had at least one of the four counts hidden; checked once, not part of the pipeline).
 # - **Denial reasons are partial and dominated by a few insurers** (see Step 5b).
 # - **Model results:** the 95 percent ranges overlap heavily, so small differences between models cannot be told apart from noise (the paired comparison in Step 8e is the sharper test). Hyperparameters were fixed in advance, not tuned, so a tuned model might do better. The calibration check in Step 8 shows the models predict wider differences than actually occur, which is the pattern that regularisation can help, but it also suggests the plan details carry little information, so tuning alone may not be enough. Tuning would have to use nested, insurer-grouped cross-validation to be trusted.
 # - **Appeals** are a self-selected sample of denials, and one insurer filed most of the 2023 appeals (Step 5e).
@@ -713,7 +716,7 @@ show(summary)
 # - **The source files can change.** CMS can replace a file at its address. The fingerprints in Step 1 identify the exact files used here, and the check in Step 1 shows whether the server still serves the same 2022 file.
 #
 # ### Verified
-# - **Verified by code in this report:** the 2022 release re-downloads byte for byte identical (Step 1); no issuer ID is in both train and test in Test A (and Step 8f holds out whole companies and brands); Test B trains only on earlier years; the cleaned counts add up as shown in Step 4; the Test A numbers were re-created independently in Step 8 and match; the report numbers match `reports/real_metrics.json` (next cell); regression tests cover the column-name trap.
+# - **Verified by code in this report:** the 2022 release re-downloads byte for byte identical (Step 1); no issuer ID is in both train and test in Test A (and Step 8f holds out whole companies and brands); Test B trains only on earlier years; the cleaned counts add up as shown in Step 4; the Test A numbers were re-created independently in Step 8 and match; the report numbers match `reports/real_metrics.json` (next cell); regression tests cover the column-name trap and the 2027 layout, and the build stops if a release parses to too few usable rows.
 
 # %% code
 import json
@@ -742,9 +745,9 @@ any_better = bool((pd_tbl.verdict == "reliably better").any())
 robust_txt = " The same holds when whole companies or brands are held out together (Step 8f)." if robust_ok else " Under company or brand grouping the picture changes (see Step 8f)."
 key_results_md = "\n".join([
     f"- **Denials:** across {len(plans):,} usable plan-years from {issuers.issuer_id.nunique()} insurers in {plans.state.nunique()} states (data years {int(trend.data_year.min())} to {int(trend.data_year.max())}), about 1 in 5 claims is denied ({trend.rate.min():.1%} to {trend.rate.max():.1%} by year). The middle 80 percent of plans deny between {sp['p10']:.1%} and {sp['p90']:.1%}, and the insurer and year alone explain {share:.0%} of that variation.",
-    f"- **Appeals:** {ap.overturned_share.min():.0%} to {ap.overturned_share.max():.0%} of internal appeals reversed the denial, but only about {ap.appeals_per_100_denials.min():.1f} to {ap.appeals_per_100_denials.max():.1f} appeals are filed per 100 denials.{appeal_flag}",
+    f"- **Appeals:** {ap.overturned_share.min():.0%} to {ap.overturned_share.max():.0%} of internal appeals reversed the denial, but only about {ap.appeals_per_100_denials.min():.1f} to {ap.appeals_per_100_denials.max():.1f} appeals are filed per 100 denials.{appeal_flag} Data year 2025 counts claims appeals only (CMS split the count in the 2027 release), so its lower share may not be directly comparable.",
     f"- **Predicting for insurers the models had never seen** (from state, metal level, plan type, market and year): best was \"{best_a['model']}\" ({kind_a}) at a typical miss of {best_a['mae']:.2f} percentage points against {avg_a['mae']:.2f} for guessing the overall average; LightGBM was reliably worse than the average ({row_a.difference:+.2f} points, 95% range {row_a.low:+.2f} to {row_a.high:+.2f}).{robust_txt}",
-    f"- **Forecasting 2023 and 2024** with the insurer's previous-year rate added: best \"{best_b['model']}\" at {best_b['mae']:.2f} points against {avg_b['mae']:.2f} for the average; paired comparison with the average: {verdicts_b}.",
+    f"- **Forecasting {uf['test_years'][0]} to {uf['test_years'][-1]}** with the insurer's previous-year rate added: best \"{best_b['model']}\" at {best_b['mae']:.2f} points against {avg_b['mae']:.2f} for the average; paired comparison with the average: {verdicts_b}.",
     "- **Bottom line:** " + ("at least one model was reliably better than guessing the average (see Step 8e). " if any_better else "no learning model was reliably better than guessing the average on these plan details. That does not prove prediction is impossible. ")
     + "Tuned or better-chosen models, more years of data and more informative features may do better, but none of that was tested here (see Step 9). A practical predictor would most likely need claim-level detail, which is private.",
 ])

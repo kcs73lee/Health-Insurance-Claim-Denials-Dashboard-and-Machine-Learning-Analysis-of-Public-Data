@@ -26,6 +26,12 @@ function box(id, h) {
   svg.setAttribute("viewBox", `0 0 ${W} ${h}`); svg.setAttribute("height", h);
   return { svg, W, H: h };
 }
+// ## Draw an axis title: horizontal under the plot, or rotated to read bottom to top beside it (vertical).
+function axisTitle(svg, text, x, y, vertical) {
+  const a = { x, y, "text-anchor": "middle", class: "axis-t" };
+  if (vertical) a.transform = `rotate(-90 ${x} ${y})`;
+  el("text", a, svg).textContent = text;
+}
 // ## Linear scale from a data range to a pixel range.
 const scale = (d0, d1, r0, r1) => v => r0 + (v - d0) / (d1 - d0) * (r1 - r0);
 // ## Build an accessible data table (caption, column headers, right-aligned numbers) into the element with this id.
@@ -52,9 +58,9 @@ function trend() {
   const t = DATA.trend, first = t[0], last = t[t.length - 1], peak = t.reduce((a, b) => b.rate > a.rate ? b : a);
   $("oftenFinding").textContent = `About 1 in 5 claims is denied. The rate was ${pct(first.rate)} in ${first.data_year}, peaked at ${pct(peak.rate)} in ${peak.data_year}, and was ${pct(last.rate)} in ${last.data_year}.`;
   document.querySelector("#trendD").textContent = "Line chart. " + t.map(r => `${r.data_year}: ${pct(r.rate, 1)}`).join("; ") + ". Full table below.";
-  const { svg, W, H } = box("trendChart", 300), m = { l: 52, r: 28, t: 32, b: 44 };
+  const { svg, W, H } = box("trendChart", 330), m = { l: 74, r: 28, t: 32, b: 62 };
   const narrow = W < 460;   // on small screens use shorter labels so nothing overlaps
-  if (narrow) { m.l = 44; m.r = 16; }
+  if (narrow) { m.l = 62; m.r = 16; }
   const x = scale(0, t.length - 1, m.l + (narrow ? 24 : 44), W - m.r - (narrow ? 20 : 30)), y = scale(0, .25, H - m.b, m.t);
   [0, .05, .1, .15, .2, .25].forEach(v => {
     el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: "grid-l" }, svg);
@@ -65,9 +71,10 @@ function trend() {
   t.forEach((r, i) => {
     el("circle", { cx: x(i), cy: y(r.rate), r: 6.5, fill: TEAL, stroke: "var(--panel)", "stroke-width": 2 }, svg);
     el("text", { x: x(i), y: y(r.rate) - 14, "text-anchor": "middle", class: "val" }, svg).textContent = pct(r.rate, narrow ? 0 : 1);
-    el("text", { x: x(i), y: H - 16, "text-anchor": "middle" }, svg).textContent = narrow ? "'" + String(r.data_year).slice(2) : r.data_year;
+    el("text", { x: x(i), y: H - m.b + 24, "text-anchor": "middle" }, svg).textContent = narrow ? "'" + String(r.data_year).slice(2) : r.data_year;
   });
-  el("text", { x: (m.l + W - m.r) / 2, y: H - 0, "text-anchor": "middle" }, svg).textContent = "";
+  axisTitle(svg, "Data year", (m.l + W - m.r) / 2, H - 6, false);
+  axisTitle(svg, "Share of claims denied", 16, (m.t + H - m.b) / 2, true);
   table("trendTable", "Share of claims denied, by data year", ["Data year", "Insurers reporting", "Claims received", "Claims denied", "Denial rate"],
     t.map(r => [r.data_year, num(r.issuers), num(r.claims), num(r.denied), pct(r.rate, 1)]));
 }
@@ -79,7 +86,7 @@ function reasons() {
   const named = r.filter(x => x.reason !== "Other reason")[0];
   $("whyFinding").textContent = `The largest group, "${r[0].reason.toLowerCase()}", is ${pct(r[0].share)} of denials, which says little. The most common named reasons are "${named.reason.toLowerCase()}" (${pct(named.share)}) and "${r.filter(x => x.reason !== "Other reason")[1].reason.toLowerCase()}" (${pct(r.filter(x => x.reason !== "Other reason")[1].share)}).`;
   bars("reasonBars", items, CORAL, Math.max(...items.map(i => i.v)));
-  table("reasonTable", "Share of denied claims by reason (plans with complete reason counts, 2024 to 2026 releases)", ["Reason", "Share of denials", "Claims"],
+  table("reasonTable", `Share of denied claims by reason (plans with complete reason counts, ${DATA.counts.reason_puf_years[0]} to ${DATA.counts.reason_puf_years[1]} releases)`, ["Reason", "Share of denials", "Claims"],
     r.map(x => [x.reason, pct(x.share, 1), num(x.claims)]));
 }
 
@@ -87,8 +94,8 @@ function reasons() {
 function spread() {
   const s = DATA.spread, bins = s.bins, n = bins.length;
   $("differFinding").textContent = `Plans differ a lot: a typical plan denies ${pct(s.median)} of claims, but one in ten denies under ${pct(s.p10)} and one in ten denies over ${pct(s.p90)}.`;
-  document.querySelector("#spreadD").textContent = "Column chart of plan counts by denial rate. " + bins.map(b => `${pct(b.lo)} to ${pct(b.hi)}: ${b.plans} plans`).join("; ") + ".";
-  const { svg, W, H } = box("spreadChart", 340), m = { l: 56, r: 16, t: 52, b: 50 };
+  document.querySelector("#spreadD").textContent = "Histogram of plan counts by denial rate. " + bins.map(b => `${pct(b.lo)} to ${pct(b.hi)}: ${b.plans} plans`).join("; ") + ".";
+  const { svg, W, H } = box("spreadChart", 340), m = { l: W < 460 ? 66 : 78, r: 16, t: 52, b: 50 };
   const max = Math.max(...bins.map(b => b.plans)), top = Math.ceil(max * 1.12 / 500) * 500;   // headroom so labels never touch the top
   const x = scale(0, 0.65, m.l, W - m.r), y = scale(0, top, H - m.b, m.t);
   for (let v = 0; v <= top; v += 500) {
@@ -103,7 +110,8 @@ function spread() {
   el("text", { x: Math.min(x(s.median) + 8, W - 150), y: m.t - 20, class: "val", fill: CORAL }, svg).textContent = `Typical plan ${pct(s.median, 1)}`;
   bins.forEach(b => { if (colW >= 40 && b.plans > 0) el("text", { x: x(b.lo) + colW / 2, y: y(b.plans) - 6, "text-anchor": "middle", class: "val" }, svg).textContent = num(b.plans); });
   for (let v = 0; v <= 0.6; v += 0.1) el("text", { x: x(v), y: H - 28, "text-anchor": "middle" }, svg).textContent = pct(v) + (v > 0.59 ? "+" : "");
-  el("text", { x: (m.l + W - m.r) / 2, y: H - 6, "text-anchor": "middle" }, svg).textContent = "Share of claims denied (plan level)";
+  axisTitle(svg, W < 460 ? "Plan denial rate" : "Denial rate of the plan (share of its claims denied)", (m.l + W - m.r) / 2, H - 6, false);
+  axisTitle(svg, "Number of plans", 16, (m.t + H - m.b) / 2, true);
   table("spreadTable", `Number of plans by denial rate (${num(s.n)} plans with at least 1,000 claims)`, ["Denial rate", "Plans"],
     bins.map((b, i) => [i === n - 1 ? `${pct(b.lo)} or more` : `${pct(b.lo)} to under ${pct(b.hi)}`, num(b.plans)]));
 }
@@ -130,27 +138,32 @@ function predict() {
   const A = DATA.unseen, B = DATA.forecast, v = DATA.versions;
   // ## Find one model row by name in a result table.
   const get = (t, name) => t.rows.find(r => r.model === name);
-  $("predictFinding").textContent = "Not reliably. Plan details alone did no better than guessing the average, and the small gain from adding the insurer's previous-year rate is within the margin of error.";
+  $("predictFinding").textContent = "Not reliably. Plan details alone did no better than guessing the average, and adding the insurer's previous-year rate gave no gain beyond the margin of error.";
   $("modelTerms").innerHTML = [["LightGBM", `Many small decision trees added one after another (gradient boosting). Version ${v.lightgbm}.`],
     ["XGBoost", `Another gradient-boosted trees library, a close cousin of LightGBM. Version ${v.xgboost}.`],
     ["Ridge regression", `A straight-line model with a penalty that keeps it simple (scikit-learn ${v.scikit_learn}). A useful check: if a simple model ties the complex ones, the extra complexity is not helping.`]]
     .map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("");
-  modelTable("modelA", `Test A: ${num(A.n_plans)} plans from ${A.n_insurers} insurers, data years 2020 to 2024`, A.rows);
-  modelTable("modelB", `Test B: ${num(B.n_train)} plans for training (2021 and 2022), ${num(B.n_test)} plans for testing (2023 and 2024)`, B.rows);
+  modelTable("modelA", `Test A: ${num(A.n_plans)} plans from ${A.n_insurers} insurers, data years ${DATA.trend[0].data_year} to ${DATA.trend[DATA.trend.length - 1].data_year}`, A.rows);
+  const yrs = a => a.length > 2 ? `${a[0]} to ${a[a.length - 1]}` : a.join(" and ");   // ## "2023 to 2025", "2021 and 2022" or a single year
+  $("testBHead").textContent = `Test B: Forecasting ${yrs(B.test_years)} From the Insurer's Previous Year`;
+  $("testBHow").textContent = `Models learn from ${yrs(B.train_years)}, then predict plans in ${yrs(B.test_years)}. They also see the insurer's own denial rate from the year before.`;
+  modelTable("modelB", `Test B: ${num(B.n_train)} plans for training (${yrs(B.train_years)}), ${num(B.n_test)} plans for testing (${yrs(B.test_years)})`, B.rows);
   const a1 = get(A, "Overall average"), aL = get(A, "LightGBM"), b1 = get(B, "Overall average"), bL = get(B, "LightGBM"), bp = get(B, "Insurer's rate last year");
-  $("predictBody").textContent = `In Test A the best learning model missed by ${Math.min(...A.rows.filter(r => r.kind === "Machine learning").map(r => r.mae)).toFixed(1)} points, while guessing the overall average missed by ${a1.mae.toFixed(1)}; the tree models (LightGBM ${aL.mae.toFixed(1)}) did worse. In Test B, LightGBM with the insurer's previous-year rate missed by ${bL.mae.toFixed(1)} points against ${b1.mae.toFixed(1)} for the overall average, a small gain, but the 95% ranges overlap a lot, so it may be noise. Simply repeating the insurer's previous-year rate was worse (${bp.mae.toFixed(1)}), because insurers' rates move a lot from year to year. Knowing only which insurer and year a plan belongs to describes about ${pct(DATA.issuer_year_share)} of the differences between plans in this data, but that is a description of the past, not a forecast. This does not prove prediction is impossible: tuned models, more years of data and more informative plan details may do better, but that was not tested here, and a practical predictor would most likely need claim-level data, which is private.`;
+  $("predictBody").textContent = `In Test A the best learning model missed by ${Math.min(...A.rows.filter(r => r.kind === "Machine learning").map(r => r.mae)).toFixed(1)} points, while guessing the overall average missed by ${a1.mae.toFixed(1)}; the tree models (LightGBM ${aL.mae.toFixed(1)}) did worse. In Test B, LightGBM with the insurer's previous-year rate missed by ${bL.mae.toFixed(1)} points against ${b1.mae.toFixed(1)} for the overall average, ${b1.mae - bL.mae < 0.2 ? "essentially no gain" : "a small gain"}, and the 95% ranges overlap a lot, so any difference may be noise. Simply repeating the insurer's previous-year rate was worse (${bp.mae.toFixed(1)}), because insurers' rates move a lot from year to year. Knowing only which insurer and year a plan belongs to describes about ${pct(DATA.issuer_year_share)} of the differences between plans in this data, but that is a description of the past, not a forecast. This does not prove prediction is impossible: tuned models, more years of data and more informative plan details may do better, but that was not tested here, and a practical predictor would most likely need claim-level data, which is private.`;
 }
 
 // ## Limits and cautions, with the real counts filled in.
 function limits() {
   const c = DATA.counts;
+  $("srcReleases").textContent = `${c.puf_years[0]} to ${c.puf_years[1]}`;
   const items = [
     "<b>Totals, not individual claims.</b> The data has no procedure, diagnosis or patient details, so it cannot show which kinds of claims get denied. Real claim-level denial data is private, so it is not used here.",
     `<b>Not all records are usable.</b> ${num(c.plan_rows)} of ${num(c.medical_plan_records)} medical plan records have usable denial counts (the rest are hidden for small numbers or not reported). The yearly charts use ${num(c.issuer_rows)} insurer-year records.`,
     `<b>Narrow slice of coverage.</b> Only plans sold on HealthCare.gov-style exchanges in ${c.states} states. Not employer plans, Medicare or Medicaid.`,
-    `<b>The reasons chart is partial.</b> Only ${num(c.reason_rows_used)} of ${num(c.reason_rows_total)} plans in the 2024 to 2026 releases have reason counts that add up to their denials, and "other reason" is the largest group. Earlier releases use a different reason list, so they are not mixed in.`,
-    "<b>Years are approximate labels.</b> Data year is the CMS release year minus 2, as CMS describes on its data page. I did not find that stated inside the files themselves.",
-    "<b>Counting changed.</b> From the 2024 release, in-network and out-of-network claims are reported separately and added together here. Small changes between years may reflect that.",
+    `<b>The reasons chart is partial.</b> Only ${num(c.reason_rows_used)} of ${num(c.reason_rows_total)} plans in the ${c.reason_puf_years[0]} to ${c.reason_puf_years[1]} releases have reason counts that add up to their denials, and "other reason" is the largest group. Earlier releases use a different reason list, so they are not mixed in.`,
+    "<b>Why the data stops at 2025.</b> CMS publishes each year's claims two years later: its 2027 release (published October 2026) holds data year 2025, and data year 2026 would first appear in the 2028 release, which has not been published yet. 2025 is the latest year that exists.",
+    "<b>Years are approximate labels.</b> Data year is the CMS release year minus 2. CMS's data page says so (for example, its 2027 release holds data from plan year 2025), but I did not find it stated inside the files themselves.",
+    "<b>Counting changed.</b> From the 2024 release, in-network and out-of-network claims are reported separately and added together here. The 2027 release (data year 2025) splits the counts again, by behavioral health, and reports appeals about claims separately from appeals about pre-service requests; only claims appeals are used for 2025. Changes between years, especially the 2025 appeals figure, may partly reflect these changes in how CMS counts.",
     "<b>Self-reported, not audited.</b> Insurers reported these numbers to CMS. Appeals are internal appeals counted at insurer level."];
   $("limitList").innerHTML = items.map(i => `<li>${i}</li>`).join("");
 }

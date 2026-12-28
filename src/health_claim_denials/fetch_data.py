@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 from health_claim_denials.real_tic import RAW
 
 BASE = "https://download.cms.gov/marketplace-puf"
-YEARS = [2022, 2023, 2024, 2025, 2026]
+YEARS = [2022, 2023, 2024, 2025, 2026, 2027]
 HEADERS = {"User-Agent": "research-data-fetch/1.0"}   ## generic client name, no personal details
 
 
