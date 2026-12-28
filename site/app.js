@@ -86,7 +86,7 @@ function reasons() {
   const named = r.filter(x => x.reason !== "Other reason")[0];
   $("whyFinding").textContent = `The largest group, "${r[0].reason.toLowerCase()}", is ${pct(r[0].share)} of denials, which says little. The most common named reasons are "${named.reason.toLowerCase()}" (${pct(named.share)}) and "${r.filter(x => x.reason !== "Other reason")[1].reason.toLowerCase()}" (${pct(r.filter(x => x.reason !== "Other reason")[1].share)}).`;
   bars("reasonBars", items, CORAL, Math.max(...items.map(i => i.v)));
-  table("reasonTable", "Share of denied claims by reason (plans with complete reason counts, 2024 to 2026 releases)", ["Reason", "Share of denials", "Claims"],
+  table("reasonTable", `Share of denied claims by reason (plans with complete reason counts, ${DATA.counts.reason_puf_years[0]} to ${DATA.counts.reason_puf_years[1]} releases)`, ["Reason", "Share of denials", "Claims"],
     r.map(x => [x.reason, pct(x.share, 1), num(x.claims)]));
 }
 
@@ -138,27 +138,31 @@ function predict() {
   const A = DATA.unseen, B = DATA.forecast, v = DATA.versions;
   // ## Find one model row by name in a result table.
   const get = (t, name) => t.rows.find(r => r.model === name);
-  $("predictFinding").textContent = "Not reliably. Plan details alone did no better than guessing the average, and the small gain from adding the insurer's previous-year rate is within the margin of error.";
+  $("predictFinding").textContent = "Not reliably. Plan details alone did no better than guessing the average, and adding the insurer's previous-year rate gave no gain beyond the margin of error.";
   $("modelTerms").innerHTML = [["LightGBM", `Many small decision trees added one after another (gradient boosting). Version ${v.lightgbm}.`],
     ["XGBoost", `Another gradient-boosted trees library, a close cousin of LightGBM. Version ${v.xgboost}.`],
     ["Ridge regression", `A straight-line model with a penalty that keeps it simple (scikit-learn ${v.scikit_learn}). A useful check: if a simple model ties the complex ones, the extra complexity is not helping.`]]
     .map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("");
-  modelTable("modelA", `Test A: ${num(A.n_plans)} plans from ${A.n_insurers} insurers, data years 2020 to 2024`, A.rows);
-  modelTable("modelB", `Test B: ${num(B.n_train)} plans for training (2021 and 2022), ${num(B.n_test)} plans for testing (2023 and 2024)`, B.rows);
+  modelTable("modelA", `Test A: ${num(A.n_plans)} plans from ${A.n_insurers} insurers, data years ${DATA.trend[0].data_year} to ${DATA.trend[DATA.trend.length - 1].data_year}`, A.rows);
+  const yrs = a => a.length > 2 ? `${a[0]} to ${a[a.length - 1]}` : a.join(" and ");   // ## "2023 to 2025", "2021 and 2022" or a single year
+  $("testBHead").textContent = `Test B: Forecasting ${yrs(B.test_years)} From the Insurer's Previous Year`;
+  $("testBHow").textContent = `Models learn from ${yrs(B.train_years)}, then predict plans in ${yrs(B.test_years)}. They also see the insurer's own denial rate from the year before.`;
+  modelTable("modelB", `Test B: ${num(B.n_train)} plans for training (${yrs(B.train_years)}), ${num(B.n_test)} plans for testing (${yrs(B.test_years)})`, B.rows);
   const a1 = get(A, "Overall average"), aL = get(A, "LightGBM"), b1 = get(B, "Overall average"), bL = get(B, "LightGBM"), bp = get(B, "Insurer's rate last year");
-  $("predictBody").textContent = `In Test A the best learning model missed by ${Math.min(...A.rows.filter(r => r.kind === "Machine learning").map(r => r.mae)).toFixed(1)} points, while guessing the overall average missed by ${a1.mae.toFixed(1)}; the tree models (LightGBM ${aL.mae.toFixed(1)}) did worse. In Test B, LightGBM with the insurer's previous-year rate missed by ${bL.mae.toFixed(1)} points against ${b1.mae.toFixed(1)} for the overall average, a small gain, but the 95% ranges overlap a lot, so it may be noise. Simply repeating the insurer's previous-year rate was worse (${bp.mae.toFixed(1)}), because insurers' rates move a lot from year to year. Knowing only which insurer and year a plan belongs to describes about ${pct(DATA.issuer_year_share)} of the differences between plans in this data, but that is a description of the past, not a forecast. This does not prove prediction is impossible: tuned models, more years of data and more informative plan details may do better, but that was not tested here, and a practical predictor would most likely need claim-level data, which is private.`;
+  $("predictBody").textContent = `In Test A the best learning model missed by ${Math.min(...A.rows.filter(r => r.kind === "Machine learning").map(r => r.mae)).toFixed(1)} points, while guessing the overall average missed by ${a1.mae.toFixed(1)}; the tree models (LightGBM ${aL.mae.toFixed(1)}) did worse. In Test B, LightGBM with the insurer's previous-year rate missed by ${bL.mae.toFixed(1)} points against ${b1.mae.toFixed(1)} for the overall average, ${b1.mae - bL.mae < 0.2 ? "essentially no gain" : "a small gain"}, and the 95% ranges overlap a lot, so any difference may be noise. Simply repeating the insurer's previous-year rate was worse (${bp.mae.toFixed(1)}), because insurers' rates move a lot from year to year. Knowing only which insurer and year a plan belongs to describes about ${pct(DATA.issuer_year_share)} of the differences between plans in this data, but that is a description of the past, not a forecast. This does not prove prediction is impossible: tuned models, more years of data and more informative plan details may do better, but that was not tested here, and a practical predictor would most likely need claim-level data, which is private.`;
 }
 
 // ## Limits and cautions, with the real counts filled in.
 function limits() {
   const c = DATA.counts;
+  $("srcReleases").textContent = `${c.puf_years[0]} to ${c.puf_years[1]}`;
   const items = [
     "<b>Totals, not individual claims.</b> The data has no procedure, diagnosis or patient details, so it cannot show which kinds of claims get denied. Real claim-level denial data is private, so it is not used here.",
     `<b>Not all records are usable.</b> ${num(c.plan_rows)} of ${num(c.medical_plan_records)} medical plan records have usable denial counts (the rest are hidden for small numbers or not reported). The yearly charts use ${num(c.issuer_rows)} insurer-year records.`,
     `<b>Narrow slice of coverage.</b> Only plans sold on HealthCare.gov-style exchanges in ${c.states} states. Not employer plans, Medicare or Medicaid.`,
-    `<b>The reasons chart is partial.</b> Only ${num(c.reason_rows_used)} of ${num(c.reason_rows_total)} plans in the 2024 to 2026 releases have reason counts that add up to their denials, and "other reason" is the largest group. Earlier releases use a different reason list, so they are not mixed in.`,
-    "<b>Years are approximate labels.</b> Data year is the CMS release year minus 2, as CMS describes on its data page. I did not find that stated inside the files themselves.",
-    "<b>Counting changed.</b> From the 2024 release, in-network and out-of-network claims are reported separately and added together here. Small changes between years may reflect that.",
+    `<b>The reasons chart is partial.</b> Only ${num(c.reason_rows_used)} of ${num(c.reason_rows_total)} plans in the ${c.reason_puf_years[0]} to ${c.reason_puf_years[1]} releases have reason counts that add up to their denials, and "other reason" is the largest group. Earlier releases use a different reason list, so they are not mixed in.`,
+    "<b>Years are approximate labels.</b> Data year is the CMS release year minus 2. CMS's data page says so (for example, its 2027 release holds data from plan year 2025), but I did not find it stated inside the files themselves.",
+    "<b>Counting changed.</b> From the 2024 release, in-network and out-of-network claims are reported separately and added together here. The 2027 release (data year 2025) splits the counts again, by behavioral health, and reports appeals about claims separately from appeals about pre-service requests; only claims appeals are used for 2025. Changes between years, especially the 2025 appeals figure, may partly reflect these changes in how CMS counts.",
     "<b>Self-reported, not audited.</b> Insurers reported these numbers to CMS. Appeals are internal appeals counted at insurer level."];
   $("limitList").innerHTML = items.map(i => `<li>${i}</li>`).join("");
 }

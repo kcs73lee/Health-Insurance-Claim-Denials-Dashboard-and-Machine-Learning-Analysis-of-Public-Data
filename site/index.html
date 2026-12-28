@@ -59,7 +59,7 @@
     <h2 id="often-h">1. How Often Are Claims Denied?</h2>
     <figure>
       <p class="finding" id="oftenFinding"></p>
-      <p class="how">Each point is one year. The horizontal axis is the data year and the vertical axis is the share of claims denied; it starts at zero. Counting rules changed a little in the last three years, so small differences between years should not be over-read.</p>
+      <p class="how">Each point is one year. The horizontal axis is the data year and the vertical axis is the share of claims denied; it starts at zero. Counting rules changed in some years (see Limits, Cautions and Data), so small differences between years should not be over-read.</p>
       <svg class="chart" id="trendChart" role="img" aria-labelledby="trendT trendD"><title id="trendT">Share of claims denied by year</title><desc id="trendD"></desc></svg>
     </figure>
     <details><summary>Show the numbers as a table</summary><div><table id="trendTable"></table></div></details>
@@ -90,7 +90,7 @@
     <h2 id="appeals-h">4. Do Appeals Work?</h2>
     <figure>
       <p class="finding" id="appealsFinding"></p>
-      <p class="how">Each bar is the share of internal appeals (the insurer reviewing its own decision) that ended with the denial reversed.</p>
+      <p class="how">Each bar is the share of internal appeals (the insurer reviewing its own decision) that ended with the denial reversed. In the latest data year, CMS reports appeals about claims separately from appeals about pre-service requests, and only the claims appeals are counted. Earlier years have one count whose scope is not stated, so the latest bar may not be directly comparable.</p>
       <div class="bars-head" aria-hidden="true"><span>Data year</span><span>Share of internal appeals overturned</span></div>
       <ul class="bars" id="appealBars" aria-label="Share of internal appeals overturned by year"></ul>
     </figure>
@@ -106,8 +106,8 @@
     <h3>Test A: Plan Details Only, for Insurers the Models Have Never Seen</h3>
     <p class="how">The models see state, metal level, plan type, market, whether the insurer is new, and the year. Insurers are held out in 5 groups by insurer ID, so no insurer ID is in both training and testing. Holding out whole companies or brands instead gave the same conclusion.</p>
     <div class="tablewrap"><table id="modelA"></table></div>
-    <h3>Test B: Forecasting 2023 and 2024 From the Insurer's Previous Year</h3>
-    <p class="how">Models learn from 2021 and 2022, then predict plans in 2023 and 2024. They also see the insurer's own denial rate from the year before.</p>
+    <h3 id="testBHead">Test B: Forecasting From the Insurer's Previous Year</h3>
+    <p class="how" id="testBHow"></p>
     <div class="tablewrap"><table id="modelB"></table></div>
     <p class="how"><strong>How to read the tables.</strong> "Typical miss" is the average gap between the predicted and the actual plan denial rate, in percentage points, weighted by claims (lower is better). The range is 95%, found by resampling whole insurers. R squared compares each model with guessing the overall average: 0 means no better, below 0 means worse, 1 means perfect. "Lowest miss" only marks the smallest number: when the ranges overlap, as they mostly do here, small differences may be noise.</p>
     <p id="predictBody"></p>
@@ -118,7 +118,7 @@
     <p class="note"><strong>A high denial rate does not prove a plan is worse.</strong> CMS itself says denial counts are not a measure of insurer strength or plan quality.</p>
     <ul class="limits" id="limitList"></ul>
     <h3>Source</h3>
-    <p>CMS <a href="https://www.cms.gov/CCIIO/Resources/Data-Resources/marketplace-puf.html">Marketplace Public Use Files, Transparency in Coverage</a> (releases 2022 to 2026). Public data, reported by insurers and not audited here. Processing code: <code>src/health_claim_denials/real_tic.py</code>.</p>
+    <p>CMS <a href="https://www.cms.gov/CCIIO/Resources/Data-Resources/marketplace-puf.html">Marketplace Public Use Files, Transparency in Coverage</a> (releases <span id="srcReleases"></span>). Public data, reported by insurers and not audited here. Processing code: <code>src/health_claim_denials/real_tic.py</code>.</p>
   </section>
 </main>
 
